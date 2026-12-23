@@ -89,7 +89,81 @@ function board() {
     mark.position.set(0, 0.052, z)
     root.add(mark)
   }
+  // Three fins under the tail, toed in like a thruster.
+  const outline = new T.Shape()
+  outline.moveTo(0.062, 0)
+  outline.quadraticCurveTo(0.03, -0.085, -0.055, -0.115)
+  outline.quadraticCurveTo(-0.02, -0.055, -0.05, 0)
+  const fin = new T.ShapeGeometry(outline, 8)
+  const glass = new T.MeshStandardMaterial({
+    color: 0x0b8f96,
+    roughness: 0.28,
+    side: T.DoubleSide,
+  })
+  for (const [x, z] of [
+    [0, -0.84],
+    [0.135, -0.68],
+    [-0.135, -0.68],
+  ]) {
+    const m = new T.Mesh(fin, glass)
+    m.position.set(x, -0.025, z)
+    m.rotation.set(0, -Math.PI / 2 + x * 0.6, x * 0.9)
+    m.castShadow = true
+    root.add(m)
+  }
   return root
+}
+// A thin cord through a handful of moving points.
+function leash() {
+  const rows = 28,
+    sides = 5
+  const g = new T.BufferGeometry()
+  const pos = new T.Float32BufferAttribute(new Float32Array((rows + 1) * sides * 3), 3)
+  pos.setUsage(T.DynamicDrawUsage)
+  const index = []
+  for (let i = 0; i < rows; i++)
+    for (let j = 0; j < sides; j++) {
+      const a = i * sides + j,
+        b = i * sides + ((j + 1) % sides)
+      index.push(a, b, a + sides, b, b + sides, a + sides)
+    }
+  g.setIndex(index)
+  g.setAttribute('position', pos)
+  const mesh = new T.Mesh(g, new T.MeshBasicMaterial({ color: 0x14282f }))
+  mesh.frustumCulled = false
+  const p = new V(),
+    next = new V(),
+    u = new V(),
+    v = new V(),
+    up = new V(0.31, 0.95, 0.08)
+  const curve = new T.CatmullRomCurve3()
+  return {
+    mesh,
+    draw(points: T.Vector3[]) {
+      curve.points = points
+      for (let i = 0; i <= rows; i++) {
+        curve.getPoint(i / rows, p)
+        curve.getPoint(Math.min(1, (i + 0.5) / rows), next)
+        if (i < rows) {
+          next.sub(p)
+          u.crossVectors(next, up).normalize()
+          v.crossVectors(next, u).normalize()
+        }
+        for (let j = 0; j < sides; j++) {
+          const a = (j / sides) * 2 * Math.PI
+          const c = 0.0065 * Math.cos(a),
+            s = 0.0065 * Math.sin(a)
+          pos.setXYZ(
+            i * sides + j,
+            p.x + u.x * c + v.x * s,
+            p.y + u.y * c + v.y * s,
+            p.z + u.z * c + v.z * s,
+          )
+        }
+      }
+      pos.needsUpdate = true
+    },
+  }
 }
 // Independent bind-space pivots let the feet stay planted as the rider compresses.
 function rider(mesh: T.SkinnedMesh, difficulty: Spot['difficulty']) {
@@ -155,7 +229,7 @@ function rider(mesh: T.SkinnedMesh, difficulty: Spot['difficulty']) {
     aim(i, mid, base)
     aim(i + 1, end.copy(start).addScaledVector(span, length), base)
   }
-  return (m: Motion, hand: number, fall: number, hold?: HoldDown) => {
+  return (m: Motion, hand: number, fall: number, hold?: HoldDown, seed = 0) => {
     const { time: t, duration: d } = m
     const press = smooth(0, 0.23, d)
     const stand = hold ? 1 : smooth(0.12, 0.5, d)
@@ -253,7 +327,17 @@ function rider(mesh: T.SkinnedMesh, difficulty: Spot['difficulty']) {
         new V(-s * 0.028, 0.11, -s * 0.344 - 0.067),
         plant,
       )
-      if (fall) ankle.lerp(new V(s * 0.25, 0.32 + s * 0.14, s * 0.41 - 0.18), fall)
+      // Arms and legs trail the spin of the body, never the same way twice.
+      const flail = (n: number) => fall * Math.sin(t * (5.1 + 2.4 * seed) + seed * 40 + s * 1.9 + n)
+      if (fall)
+        ankle.lerp(
+          new V(
+            s * 0.25 + 0.09 * flail(0),
+            0.32 + s * 0.14 * (1 - 2 * seed) + 0.13 * flail(1.7),
+            s * 0.41 - 0.18 + 0.15 * flail(3.1),
+          ),
+          fall,
+        )
       const sweep = Math.sin(strokeTime * 5.3 + s * 1.6)
       if (hold) ankle.lerp(new V(0.26 * s, 0.33 + 0.19 * sweep, 0.34 * s - 0.14 + 0.12 * sweep), drift)
       const kneeDir = new V(0.18, -1, 0).lerp(
@@ -328,9 +412,11 @@ function rider(mesh: T.SkinnedMesh, difficulty: Spot['difficulty']) {
       wrist
         .lerp(armReach, smooth(0.22, 0.56, d))
         .lerp(
-          new V(0.4 * s, 0.17 + 0.19 * s + 0.2 * drift * sweep, -0.21 * s + 0.23 * drift * sweep).add(
-            shoulder,
-          ),
+          new V(
+            0.4 * s + 0.07 * flail(2.2),
+            0.17 + 0.19 * s * (1 - 2 * seed) + 0.2 * drift * sweep + 0.15 * flail(0.6),
+            -0.21 * s + 0.23 * drift * sweep + 0.17 * flail(4),
+          ).add(shoulder),
           fall,
         )
         .lerp(new V(0.38 * s, -0.19 + 0.14 * sweep, 0.29 * sweep).add(shoulder), swimming)
@@ -348,11 +434,15 @@ function rider(mesh: T.SkinnedMesh, difficulty: Spot['difficulty']) {
 export class Surfer extends T.Group {
   body = new T.Group()
   deck = board()
+  private cord = leash()
+  private ankle = new V()
+  private plug = new V()
   private animate?: ReturnType<typeof rider>
+  private bones?: T.Bone[]
   readonly ready: Promise<void>
   constructor(signal: AbortSignal, difficulty: Spot['difficulty']) {
     super()
-    this.add(this.body, this.deck)
+    this.add(this.body, this.deck, this.cord.mesh)
     this.ready = new GLTFLoader().loadAsync('/rider.glb').then(({ scene }) => {
       const mesh = scene.getObjectByName('Rider') as T.SkinnedMesh
       ;(mesh.material as T.Material).dispose()
@@ -405,27 +495,74 @@ export class Surfer extends T.Group {
       mesh.frustumCulled = false
       this.body.add(scene)
       this.animate = rider(mesh, difficulty)
+      this.bones = mesh.skeleton.bones
     })
   }
-  pose(m: Motion, hand: number, fall = 0, hold?: HoldDown) {
+  pose(m: Motion, hand: number, fall = 0, hold?: HoldDown, seed = 0) {
     this.body.position.set(0, 0, 0)
     this.body.rotation.set(0, 0, 0)
     this.deck.position.set(0, 0, 0)
     this.deck.rotation.set(0, 0, 0)
-    this.animate?.(m, hand, fall, hold)
+    this.animate?.(m, hand, fall, hold, seed)
+    if (!fall) this.trailLeash(m.time)
+  }
+  // Both ends of the leash in the space of this group.
+  private leashEnds() {
+    this.body.updateMatrix()
+    this.deck.updateMatrix()
+    // Bones sit side by side under the skin, so each position is in body space.
+    if (this.bones) this.ankle.copy(this.bones[5].position).applyMatrix4(this.body.matrix)
+    this.plug.set(0, 0.05, -0.87).applyMatrix4(this.deck.matrix)
+    this.cord.mesh.visible = !!this.bones
+  }
+  // Drag the slack in a loop behind the tail.
+  private trailLeash(time: number) {
+    this.leashEnds()
+    const { ankle: a, plug: b } = this
+    const end = b.z
+    const sway = 0.05 * Math.sin(time * 5.3)
+    this.cord.draw([
+      a,
+      new V(a.x * 0.6 + 0.12, 0.075, (a.z + end) / 2),
+      new V(0.13 + sway, 0.03, end - 0.18),
+      new V(0.05 + 1.6 * sway, 0, end - 0.55 - 0.06 * Math.sin(time * 7.1)),
+      new V(-0.05 + sway, 0.02, end - 0.2),
+      b,
+    ])
+  }
+  private stretchLeash(crash: Wipeout) {
+    this.leashEnds()
+    const { ankle: a, plug } = this
+    const { elapsed: t, seed } = crash
+    const b = plug
+    if (crash.snapped && t > 0.45) {
+      // Leave the broken end trailing from the ankle.
+      b.set(Math.sin(t * 3 + seed * 9) * 0.5, -0.5 - 0.2 * Math.sin(t * 4), -0.7).add(a)
+    }
+    const slack = Math.max(0, crash.leash - a.distanceTo(b))
+    const points = [a]
+    for (const k of [0.25, 0.5, 0.75]) {
+      const belly = Math.sin(Math.PI * k) * slack * 0.42
+      const whip = belly * Math.sin(t * 6.2 + k * 7 + seed * 20)
+      points.push(
+        new V(whip, -0.55 * belly + 0.4 * whip, belly * Math.cos(t * 4.1 + k * 5)).add(
+          a.clone().lerp(b, k),
+        ),
+      )
+    }
+    this.cord.draw([...points, b])
   }
   tumble(s: Simulation, crash: Wipeout) {
-    const { rider, board, elapsed: t, skip, pitchOver } = crash
-    const side = Math.sign(s.rail) || s.ocean.spot.hand
+    const { rider, board, elapsed: t, skip, side, tumble, deck } = crash
     const { hold } = crash
-    this.pose(s, s.ocean.spot.hand, smooth(0, 0.25, t), hold)
+    this.pose(s, s.ocean.spot.hand, Math.max(0.001, smooth(0, 0.25, t)), hold, crash.seed)
     this.position.set(rider.x, rider.y, rider.z)
     this.rotation.set(0, 0, 0)
     // Rotate about the hips instead of swinging the whole rider by the ankles.
     this.body.rotation.set(
-      -s.pitch + t * (pitchOver ? 6.6 : 3.75),
-      s.yaw + side * t * 1.5,
-      s.bank + side * t * (pitchOver ? 1.4 : 4.2),
+      -s.pitch + t * tumble.pitch,
+      s.yaw + side * t * tumble.yaw,
+      s.bank + side * t * tumble.roll,
       'YXZ',
     )
     if (hold) {
@@ -433,13 +570,19 @@ export class Surfer extends T.Group {
       // bringing the head upright. Use a quaternion to avoid an extra spin.
       const { spin, recovery, time } = hold
       this.body.rotation.set(
-        -s.pitch + crash.impact * (pitchOver ? 6.6 : 3.75) + spin * 0.81,
-        s.yaw + side * (crash.impact * 1.5 + 0.92 * Math.sin(spin * 0.63)),
-        s.bank + side * (crash.impact * (pitchOver ? 1.4 : 4.2) + spin * 0.68),
+        -s.pitch + crash.impact * tumble.pitch + spin * (0.55 + 0.52 * crash.seed),
+        s.yaw +
+          side * (crash.impact * tumble.yaw + 0.92 * Math.sin(spin * (0.45 + 0.36 * hold.luck[0]))),
+        s.bank + side * (crash.impact * tumble.roll + spin * (0.98 - 0.6 * crash.seed)),
         'YXZ',
       )
       const upright = new T.Quaternion().setFromEuler(
-        new T.Euler(-0.19 + 0.06 * Math.cos(time * 4), -0.48, 0.08 * Math.sin(time * 3), 'YXZ'),
+        new T.Euler(
+          -0.19 + 0.06 * Math.cos(time * 4),
+          -0.48 * side + 0.9 * (hold.luck[1] - 0.5),
+          0.08 * Math.sin(time * 3),
+          'YXZ',
+        ),
       )
       this.body.quaternion.slerp(upright, recovery)
     }
@@ -448,10 +591,11 @@ export class Surfer extends T.Group {
     const spin = skip < 0 ? t : skip + 0.28 * (1 - Math.exp(-4 * (t - skip)))
     const airborne = skip < 0 ? 1 : 1 - smooth(0, 0.63, t - skip)
     this.deck.rotation.set(
-      (-s.pitch - 4.9 * spin) * airborne,
-      s.yaw - side * spin * 3.5,
-      (s.bank - side * spin * 5.6) * airborne,
+      (-s.pitch + deck.pitch * spin) * airborne,
+      s.yaw + side * spin * deck.yaw,
+      (s.bank + side * spin * deck.roll) * airborne,
       'YXZ',
     )
+    this.stretchLeash(crash)
   }
 }

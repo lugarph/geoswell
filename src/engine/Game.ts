@@ -234,7 +234,7 @@ export class Game {
         }
         this.whitewater.update(s.crash.hold, g.position)
       }
-      this.impact.update(s.crash, surface)
+      this.impact.update(s.crash, surface, o.speed)
       r.wipeout(s, s.crash, surface)
     } else if (play) {
       g.position.set(frame.x, frame.y, frame.z)

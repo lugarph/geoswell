@@ -7,11 +7,11 @@ import type { HoldDown } from '../engine/Wipeout'
 // of each camera ray so it recedes during the dive and rolls with the lens.
 const ceiling = `
 uniform sampler2D detail;
-uniform float clock,depth,force;
+uniform float clock,depth,force,seed;
 varying vec3 ray;
 void main(){
   vec3 d=normalize(ray);
-  vec2 uv=d.xz*(.18+.048*depth)/max(.13,d.y+.31);
+  vec2 uv=d.xz*(.18+.048*depth)/max(.13,d.y+.31)+seed*vec2(7.3,3.1);
   vec2 travel=clock*vec2(.093,.31);
   vec4 a=texture2D(detail,uv+travel);
   vec4 b=texture2D(detail,uv*2.37-travel*.71+a.rg*.17);
@@ -19,7 +19,7 @@ void main(){
   float foam=.43*a.b+.35*b.a+.22*sheet;
   float light=pow(max(0.,dot(d,normalize(vec3(.34,.77,-.67)))),6.);
   float angle=(d.x-.46*d.y)/max(.23,1.15-d.y);
-  float rays=texture2D(detail,vec2(angle*.49+clock*.08,d.y*.056+clock*.06)).b;
+  float rays=texture2D(detail,vec2(angle*.49+clock*.08+seed*5.,d.y*.056+clock*.06)).b;
   float water=smoothstep(-.8,.65,d.y+.18*(a.g-.5));
   float sun=exp(-.166*depth);
   vec3 color=mix(vec3(.008,.04,.072),vec3(.025,.39,.46),water)*(.37+sun);
@@ -36,22 +36,22 @@ void main(){
 // Annular plumes turn over with the body. Faster bubbles separate from the
 // plumes and rise through the current, including between the rider and lens.
 const churn = `
-uniform float clock,spin,side,force,pixels,depth;
-varying float opacity,mist,seed;
+uniform float clock,spin,side,force,pixels,depth,seed;
+varying float opacity,mist,grain;
 void main(){
-  seed=position.z;
-  mist=step(.85,seed);
-  float speed=fract(seed*453.);
+  grain=fract(position.z+seed);
+  mist=step(.85,grain);
+  float speed=fract(grain*453.);
   float radius=.54+position.x*position.x*3.45;
   float angle=position.y*6.283+side*spin*(.34+.14*speed);
-  float layer=(fract(seed*41.)-.5)*6.;
+  float layer=(fract(grain*41.)-.5)*6.;
   float life=fract(position.y+clock*(.23+speed*.31));
   float rise=life*6.-3.;
   float winding=angle+layer*.6+.31*sin(angle*4.+clock);
   vec3 ring=vec3(radius*cos(winding),radius*sin(winding),layer);
   vec3 column=vec3(sin(angle)*radius,rise,layer+.41*sin(rise*2.+angle));
   vec3 p=mix(column,ring,force*step(.38,speed));
-  p.y+=.23*sin(clock*3.+seed*16.);
+  p.y+=.23*sin(clock*3.+grain*16.);
   p.x+=.38*sin(p.y*1.87+clock*2.);
   vec4 clip=projectionMatrix*modelViewMatrix*vec4(p,1.);
   gl_Position=clip;
@@ -63,12 +63,12 @@ void main(){
 }`
 const bubbles = `
 uniform sampler2D detail;
-varying float opacity,mist,seed;
+varying float opacity,mist,grain;
 void main(){
   vec2 uv=gl_PointCoord-.5;
   float r=length(uv);
   if(mist>.5){
-    float lace=texture2D(detail,uv*.49+seed).b;
+    float lace=texture2D(detail,uv*.49+grain).b;
     float cloud=1.-smoothstep(.04,.49,r+.49*(.5-lace));
     gl_FragColor=vec4(.67,.88,.92,opacity*cloud*lace);
   }else{
@@ -93,6 +93,7 @@ export class Whitewater extends T.Group {
       force: { value: 0 },
       spin: { value: 0 },
       side: { value: 1 },
+      seed: { value: 0 },
       pixels: { value: 720 },
       veil: { value: 0 },
     })
@@ -164,6 +165,7 @@ export class Whitewater extends T.Group {
     u.force.value = hold.force
     u.spin.value = hold.spin
     u.side.value = hold.side
+    u.seed.value = hold.luck[2]
     const crossing = Math.abs(hold.lensDepthTime)
     u.veil.value = 1.24 * (1 - smooth(0.012, 0.31, crossing))
     this.wash.visible = crossing < 0.31

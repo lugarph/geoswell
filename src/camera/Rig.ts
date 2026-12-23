@@ -103,9 +103,9 @@ export class Rig {
       )
       const d = this.cam.aspect < 0.82 ? 3.75 : 2.67
       const eye = new V(
-        0.84 * Math.sin(spin * 0.35),
+        0.84 * Math.sin(spin * 0.35) + 1.7 * (crash.seed - 0.5),
         -0.42 - 0.44 * recovery + 0.22 * Math.sin(spin * 0.93),
-        d + 0.25 * Math.cos(spin * 0.67),
+        d * (0.9 + 0.24 * crash.seed) + 0.25 * Math.cos(spin * 0.67),
       ).add(aim)
       this.move(0, eye, aim, this.cam.aspect < 0.82 ? 72 : 58)
       this.cam.rotateZ(
@@ -133,7 +133,11 @@ export class Rig {
     const eye = aim
       .clone()
       .add(
-        new V(side * (2.9 + hollow * 1.6 - 4 * pull), 1.21 + pull * 2.7, 3.1 + pull * 5.8 - hollow * 3),
+        new V(
+          side * (2.9 + hollow * 1.6 - (2.6 + 2.8 * crash.seed) * pull),
+          1.21 + pull * (2.1 + 1.2 * crash.seed),
+          3.1 + pull * 5.8 - hollow * 3,
+        ),
       )
     eye.z += hollow * (s.ocean.section(eye.x, s.age).crest - wave.crest)
     eye.y += smooth(0.16, 0.78, t) * smooth(0.45, 0.88, s.ocean.curl) * Math.min(4, s.ocean.c.height)
