@@ -1,0 +1,105 @@
+.film {
+  position: fixed;
+  inset: 0;
+  --inset: max(6vh, 22px);
+  background: linear-gradient(#00122245, transparent 28%, transparent 55%, #001423bc);
+  box-shadow:
+    inset 0 3vh #05121b,
+    inset 0 -3vh #05121b;
+}
+.film::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: #05121b;
+  opacity: var(--dip, 0);
+}
+.film-caption {
+  position: absolute;
+  left: var(--edge);
+  right: var(--edge);
+  bottom: calc(var(--inset) + 3vh);
+  text-shadow: 0 2px 18px #00132173;
+  font-size: clamp(14px, 1.3vw, 20px);
+  font-weight: 500;
+  opacity: clamp(0, calc(6 - 10 * var(--progress, 0)), 1);
+  animation: fly-in 0.85s ease-out both;
+}
+.film-caption div {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 12px;
+  font-weight: 750;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+}
+.film-caption .flag {
+  width: 25px;
+}
+.film-caption h1 {
+  margin: 0.12em 0 0.16em;
+  font:
+    800 clamp(35px, min(8.6vw, 10vh), 96px)/1.05 'Manrope Variable',
+    sans-serif;
+  letter-spacing: -0.055em;
+}
+.film .pill {
+  position: absolute;
+  top: max(var(--inset), env(safe-area-inset-top));
+  right: var(--edge);
+  padding: 11px 18px;
+  font-size: 14px;
+}
+.film .pill svg {
+  width: 16px;
+}
+.film-progress {
+  position: absolute;
+  left: var(--edge);
+  right: var(--edge);
+  bottom: max(var(--inset), env(safe-area-inset-bottom));
+  height: 2px;
+  background: #ffffff4a;
+}
+.film-progress::after {
+  display: block;
+  content: '';
+  height: 100%;
+  background: var(--mint);
+  transform-origin: left;
+  transform: scaleX(var(--progress, 0));
+}
+@media (max-width: 430px) and (orientation: portrait) {
+  .actions:has(.previews) {
+    margin-top: 45px;
+  }
+  .actions .previews {
+    left: 0;
+  }
+}
+@keyframes fly-in {
+  from {
+    transform: translateY(15px);
+    filter: opacity(0);
+  }
+  to {
+    transform: translateY(0);
+    filter: opacity(1);
+  }
+}
+@media (max-width: 740px), (max-height: 550px) {
+  .previews {
+    bottom: calc(100% + 9px);
+  }
+}
+@media (orientation: portrait) and (max-width: 430px) {
+  footer:has(.previews) .title {
+    font-size: min(43px, 10vw);
+    gap: 10px;
+    margin-bottom: 10px;
+  }
+  footer:has(.previews) .location {
+    font-size: 12px;
+  }
+}

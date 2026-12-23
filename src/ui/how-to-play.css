@@ -1,0 +1,284 @@
+.actions {
+  position: relative;
+}
+.previews {
+  display: flex;
+  gap: 8px;
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 14px);
+}
+.how-to {
+  border-radius: 40px;
+  padding: 10px 17px;
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.how-to svg,
+.demo-label svg {
+  color: var(--mint);
+}
+.how-to:hover {
+  background: #062735bc;
+}
+.tutorial {
+  position: fixed;
+  inset: 0;
+  background: linear-gradient(#00182788, transparent 21%, transparent 60%, #00152466);
+}
+.demo-label,
+.lesson-row,
+.transport,
+.demo-keys,
+.chapters {
+  display: flex;
+  align-items: center;
+}
+.demo-label {
+  gap: 10px;
+  font: 800 23px 'Manrope Variable';
+  letter-spacing: -0.04em;
+  text-shadow: 0 2px 10px #051f30a1;
+}
+.demo-label svg {
+  width: 27px;
+  height: 27px;
+}
+.tutorial .pill {
+  height: 46px;
+  padding: 0 21px;
+  font-size: 15px;
+  flex-shrink: 0;
+}
+.tutorial .pill svg {
+  width: 18px;
+}
+.lesson {
+  position: absolute;
+  bottom: max(4vh, env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(610px, calc(100% - 36px));
+  padding: 6px 24px 12px;
+  border-radius: 24px;
+  background: #042231df;
+  box-shadow: 0 10px 45px #001b2838;
+}
+.chapters {
+  gap: 5px;
+}
+.chapters {
+  padding: 14px 0 10px;
+}
+.chapters span {
+  flex: 1;
+  height: 4px;
+  border-radius: 10px;
+  overflow: hidden;
+  background: #ffffff38;
+}
+.chapters span[aria-current] {
+  background: #76ffda57;
+}
+.chapters i {
+  display: block;
+  height: 100%;
+  background: var(--mint);
+  transform-origin: left;
+  transition: transform 0.08s linear;
+}
+.lesson-row {
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 76px;
+}
+.lesson-text h2 {
+  font-size: 23px;
+  letter-spacing: -0.035em;
+}
+.lesson-text p {
+  margin: 5px 0 0;
+  font-size: 14px;
+  color: #dfedef;
+  line-height: 1.45;
+}
+.demo-keys {
+  gap: 8px;
+  flex-shrink: 0;
+}
+.demo-keys button {
+  border: 1px solid #ffffff40;
+  background: #ffffff0b;
+  border-radius: 9px;
+  box-shadow: 0 3px #ffffff42;
+  min-width: 44px;
+  height: 44px;
+  font-size: 14px;
+  font-weight: 650;
+  padding: 0 14px;
+  touch-action: none;
+  user-select: none;
+}
+.demo-keys .target {
+  border-color: var(--mint);
+  box-shadow:
+    0 3px #45b89f,
+    0 0 12px #76ffda35;
+  color: var(--mint);
+}
+.demo-keys .pressed {
+  transform: translateY(2px);
+  background: #ffffff30;
+}
+.demo-keys .pressed.target {
+  background: var(--mint);
+  color: #05252e;
+}
+.transport {
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 13px;
+  margin-top: 8px;
+  border-top: 1px solid #ffffff26;
+}
+.transport span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--mint);
+  font-weight: 600;
+}
+.transport button {
+  gap: 6px;
+  min-height: 39px;
+}
+.transport svg {
+  width: 16px;
+}
+.transport button:hover {
+  color: var(--mint);
+}
+.touch-cue {
+  display: none;
+}
+.tutorial .mobile .target {
+  outline: 2px solid var(--mint);
+  outline-offset: 4px;
+  box-shadow: 0 0 24px #76ffda66;
+}
+.tutorial .mobile .paddle:not(.target) {
+  background: #032839df;
+  color: #fff;
+  border: 1px solid #ffffff75;
+}
+.stick .direction {
+  position: absolute;
+  font-size: 25px;
+  color: var(--mint);
+}
+.stick .A {
+  left: 6px;
+}
+.stick .S {
+  bottom: 6px;
+}
+.stick .D {
+  right: 6px;
+}
+@media (pointer: coarse), (max-width: 850px) {
+  .touch-cue {
+    display: block;
+  }
+  .keyboard-cue {
+    display: none;
+  }
+  .lesson-text h2 {
+    font-size: 19px;
+  }
+  .lesson-text p {
+    font-size: 13px;
+    margin-top: 3px;
+  }
+  .lesson-row {
+    min-height: 62px;
+  }
+  .tutorial:not(.finished) .lesson {
+    bottom: calc(max(22px, 6%) + 116px);
+  }
+  .lesson {
+    padding: 0 16px 3px;
+    border-radius: 18px;
+  }
+  .transport {
+    margin-top: 4px;
+  }
+  .tutorial .pill {
+    padding: 0 12px;
+    height: 40px;
+    gap: 5px;
+    font-size: 13px;
+  }
+  .demo-label {
+    font-size: 18px;
+    gap: 7px;
+  }
+  .demo-label svg {
+    width: 22px;
+  }
+}
+@media (max-width: 740px) and (orientation: portrait) {
+  .actions .how-to {
+    padding: 5px 10px;
+    font-size: 12px;
+    gap: 6px;
+  }
+  .how-to svg {
+    width: 15px;
+    height: 15px;
+  }
+  .lesson-row {
+    gap: 8px;
+  }
+}
+@media (max-height: 550px) and (orientation: landscape) {
+  .how-to {
+    padding: 6px 13px;
+    font-size: 12px;
+  }
+  .lesson,
+  .tutorial:not(.finished) .lesson {
+    bottom: 10px;
+    padding: 0 16px;
+    border-radius: 18px;
+  }
+  .tutorial:not(.finished) .lesson {
+    width: min(480px, calc(100% - 330px));
+  }
+  .chapters {
+    padding: 10px 0 6px;
+  }
+  .lesson-row {
+    min-height: 44px;
+  }
+  .lesson-text h2 {
+    font-size: 16px;
+  }
+  .lesson-text p {
+    font-size: 12px;
+    line-height: 1.25;
+  }
+  .transport {
+    font-size: 11px;
+    margin-top: 5px;
+  }
+  .transport button {
+    min-height: 31px;
+  }
+}
+@media (orientation: landscape) and (min-height: 551px) and (pointer: coarse) {
+  .tutorial:not(.finished) .lesson {
+    bottom: 4%;
+    width: min(550px, calc(100% - 360px));
+  }
+}
