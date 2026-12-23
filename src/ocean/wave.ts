@@ -1,4 +1,5 @@
 import { spot as cloud9, type Spot, type Conditions } from '../locations/cloud9.ts'
+import { shallows } from '../locations/shallows.ts'
 import { breaks, type BreakShape } from './breaks.ts'
 export const clamp = (x: number, l = 0, h = 1) => Math.min(h, Math.max(l, x))
 export function smooth(a: number, b: number, x: number) {
@@ -53,6 +54,11 @@ export class Ocean {
   c: Conditions
   spot: Spot
   readonly shape: BreakShape
+  // Where this ride runs out of wave, and whether that is at the beach.
+  private end = 0
+  beached = false
+  // Middle of the breaking stretch of coast. It keeps up with a long ride.
+  bank = 0
   constructor(c: Conditions, spot: Spot = cloud9, shape = breaks[spot.id] ?? breaks.cloud9) {
     this.shape = shape
     this.spot = spot
@@ -69,7 +75,16 @@ export class Ocean {
     }
     return 4.1 + 0.21 * this.c.period
   }
+  // Where the wave starts to run out of water.
   get inside() {
+    return Math.max(this.closes, this.end)
+  }
+  // Metres over which the wave loses its height on the way to the inside.
+  get ease() {
+    return Math.min(45, (this.inside - this.closes) / 2)
+  }
+  // First shallow section on the way in. A hollow wave pinches shut there.
+  get closes() {
     // Give the largest faces enough room for the full drop and bottom turn.
     return (
       this.spot.inside + (this.big ? 1.35 * this.c.height : 0) + Math.max(0, this.c.height - 18) * 4.8
@@ -86,7 +101,11 @@ export class Ocean {
     return clamp((((this.c.direction - this.spot.bearing + 540) % 360) - 180) * 0.003, -0.23, 0.23)
   }
   get peel() {
-    if (this.big) return this.spot.peel * Math.sqrt(this.c.height / 13) + this.drift * 1.5
+    if (this.big) {
+      // A short swell moves in slowly, so it also peels more slowly.
+      const pace = this.speed / Math.sqrt((9.81 * this.c.height) / 0.78)
+      return this.spot.peel * Math.sqrt(this.c.height / 13) * pace ** 0.25 + this.drift * 1.5
+    }
     // Shoaling water makes a reef break run faster. Sand bars even it out.
     const shoal = this.spot.type === 'Beach' ? 0.13 : 0.3
     return (
@@ -112,6 +131,33 @@ export class Ocean {
   get closeoutDistance() {
     return this.big || !this.shape.closeout ? 0 : this.pitchSpan * this.shape.closeout
   }
+  // Seconds since the shallow section closed, negative on the way there.
+  sinceClose(age: number) {
+    return age - this.closes / this.speed
+  }
+  // Follow the peel from a takeoff to the beach, or to the end of the reef.
+  run(start: { x: number; z: number }) {
+    const { hand, reach } = this.spot
+    this.beached = false
+    const from = start.z - this.drift * start.x
+    // A giant wave carries the board much farther after it breaks.
+    const runup = this.big ? 26 : 7
+    this.end = from
+    // A short swell carries less energy and backs off sooner on a tall face.
+    const limit = this.big
+      ? Math.min(reach, from + this.speed * Math.min(16, 2.5 + 1.25 * this.c.period))
+      : reach
+    while (this.end < limit && !this.beached) {
+      this.end += 1
+      const x = start.x + (hand * this.peel * (this.end - from)) / this.speed
+      this.beached = this.end + this.drift * x >= shallows(this.spot.id, x) - runup
+    }
+  }
+  follow(x: number) {
+    const past = this.spot.hand * x - 30
+    if (past > 0)
+      this.bank = this.spot.hand * Math.max(this.spot.hand * this.bank, (past * past) / (past + 20))
+  }
   // Wind blowing toward the beach, in km/h.
   private onshore(c = this.c) {
     return c.wind * Math.cos(((c.windFrom - this.spot.bearing) * Math.PI) / 180)
@@ -135,19 +181,20 @@ export class Ocean {
     const crest = center + this.drift * x + 0.38 * Math.sin(x * 0.118 + age * 0.47)
     // The inside reef bends the breaking line across the shoulder. Use
     // wave age, so the lip outruns a slow board even on a replay.
-    const remaining = this.inside / this.speed - age
+    const since = this.sinceClose(age)
     const closeout = this.closeoutDistance
-    const closing = closeout * smooth(-4.3, -0.55, -remaining)
+    const closing = closeout * smooth(-4.3, -0.55, since)
     const pocket =
       this.anchor +
       this.spot.peak +
       this.spot.hand * (this.peel * (age + 6) + closing) +
       (closeout ? 0.55 : 1.2) * Math.sin(age + this.c.seed)
     const trail = (pocket - x) * this.spot.hand
+    const { inside, ease } = this
     const life =
       smooth(this.spot.shelf - 36, this.spot.shelf, center) *
-      (1 - smooth(this.inside, this.inside + 32, center))
-    const zone = (1 - smooth(70, 155, Math.abs(x))) * life
+      (1 - smooth(inside + 0.3 * ease, inside + 0.3 * ease + 32, center))
+    const zone = (1 - smooth(70, 155, Math.abs(x - this.bank))) * life
     // As a set hits the shelf, adjacent sections start breaking farther
     // along the crest. The phase depends on the wave, never on rider position.
     const fallTime = Math.sqrt((1.6 * this.c.height) / 9.81)
@@ -163,12 +210,15 @@ export class Ocean {
         shape.variation * (Math.sin(x * 0.31 + this.c.seed) + 0.4 * Math.sin(x * 0.71 - age * 0.44))
     // As the water shallows the lip still pitches, but the roof
     // pinches shut progressively closer to the opening.
-    const pinch = closeout ? smooth(-3.35, -0.85, -remaining) : 0
-    const plunge = !this.big
+    const pinch = closeout ? smooth(-3.35, -0.85, since) * (1 - smooth(1.5, 4, since)) : 0
+    const breaking = !this.big
       ? release + pinch * smooth(0.08, 0.49, release) * 0.98
       : release +
         smooth(0.18, 0.83, release) *
           (0.046 * Math.sin(x * 0.39 - age * 1.24) + 0.021 * Math.cos(x * 0.92 + age * 1.9))
+    // Next to the beach the whole line stands up and folds into foam.
+    const dump = this.beached && ease > 0 ? smooth(inside, inside + 11, center) : 0
+    const plunge = breaking + (Math.max(breaking, 1.32) - breaking) * dump
     const broken = (this.big ? smooth(0.8, 1.46, plunge) : smooth(0.99, 1.91, plunge)) * zone
     const base = smooth(-8, -1, trail) * this.curl
     // The face stays open beneath a faster, separately overturning lip.
@@ -209,7 +259,8 @@ export class Ocean {
         0.055 * Math.sin(along * 0.31 + this.c.seed) +
         0.03 * Math.sin(along * 0.71 - age)) *
       (0.46 + 0.54 * zone) *
-      (1 - smooth(this.inside, this.inside + 42, center))
+      (1 - (ease > 0 ? 0.4 * smooth(inside - ease, inside, center) : 0)) *
+      (1 - smooth(inside + 0.3 * ease, inside + 0.3 * ease + 42, center))
     const h = scale * (1 - 0.7 * broken)
     return {
       crest,

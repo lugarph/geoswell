@@ -29,7 +29,7 @@ test('southwest swell exposure and peeling behavior are location-specific', () =
 })
 test('Seminyak supports an assisted ride and the full interactive lesson', () => {
   const s = new Simulation(new Ocean(seminyak.conditions, seminyak))
-  for (let i = 0; i < 1800 && !s.ended; i++) s.tick({ action: true, turn: 0, drive: 0 })
+  for (let i = 0; i < 6000 && !s.ended; i++) s.tick({ action: true, turn: 0, drive: 0 })
   assert.equal(s.phase, 'complete')
   assert.ok(s.distance > 35)
   const demo = new Demo(seminyak)
@@ -61,7 +61,7 @@ test('each destination has unique terrain, a shareable setup and a playable line
     ]) {
       const sim = new Simulation(new Ocean(profile, breakSpot))
       const ride = rideLine(sim)
-      for (let i = 0; i < 2400 && !sim.ended; i++) ride()
+      for (let i = 0; i < 6000 && !sim.ended; i++) ride()
       assert.equal(sim.phase, 'complete', id)
       assert.ok(sim.distance > 40 && sim.x * hand > 22, id)
       if (difficulty === 'Beginner') assert.equal(sim.barrel, 0, id)
@@ -109,7 +109,7 @@ test('Nazaré has room for takeoff and the next wave at short periods', () => {
     const sim = new Simulation(ocean)
     assert.ok(!sim.ready)
     const steer = bottomTurn()
-    for (let i = 0; i < 2700 && !sim.ended; i++)
+    for (let i = 0; i < 6000 && !sim.ended; i++)
       sim.tick({ action: sim.time > 3, turn: steer(sim), drive: 0 })
     assert.equal(sim.phase, 'complete')
     assert.ok(sim.time > ocean.cycle && sim.distance > 90)
@@ -163,7 +163,7 @@ test('the largest faces load the rail after a downhill run and release into a fa
     let drop = 0,
       bottom = 0,
       exit = 0
-    for (let i = 0; i < 1200 && !sim.ended; i++) {
+    for (let i = 0; i < 2400 && !sim.ended; i++) {
       sim.tick({ action: sim.duration === 0, drive: 0, turn: steer(sim) })
       if (sim.phase !== 'ride') continue
       const line = sim.gap / sim.wave.h
@@ -194,7 +194,7 @@ test('turn timing changes the loaded arc and a late rail runs deeper', () => {
       const steer = bottomTurn(line)
       let peak = 0,
         depth = 0
-      for (let i = 0; i < 1200 && !s.ended; i++) {
+      for (let i = 0; i < 2400 && !s.ended; i++) {
         s.tick({ action: !s.duration, turn: steer(s), drive: 0 })
         if (s.bottomLoad > peak) {
           peak = s.bottomLoad
@@ -273,7 +273,7 @@ test('the largest sets pitch over, touch down and send foam across the trough', 
     for (const period of [6, 18]) {
       const sim = new Simulation(new Ocean({ ...spot.conditions, height, period }, spot))
       const steer = bottomTurn()
-      for (let i = 0; i < 3600 && !sim.ended; i++)
+      for (let i = 0; i < 5400 && !sim.ended; i++)
         sim.tick({ action: sim.time >= 3, drive: 0, turn: steer(sim) })
       assert.equal(sim.phase, 'complete', id)
       assert.ok(sim.distance > 115, id)
@@ -435,7 +435,7 @@ test('clean rides glide through the celebration without changing the result or r
   for (const spot of spots) {
     const sim = new Simulation(new Ocean(spot.conditions, spot))
     const ride = rideLine(sim)
-    for (let i = 0; i < 2400 && !sim.ended; i++) ride()
+    for (let i = 0; i < 6000 && !sim.ended; i++) ride()
     assert.equal(sim.phase, 'complete', spot.id)
     const { x, z, score, distance, duration, maxSpeed } = sim
     for (let i = 0; i < 270 && !sim.resultsReady; i++) {

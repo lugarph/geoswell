@@ -34,9 +34,9 @@ export const waveInputs = `
 uniform vec4 breakShape;
 uniform float closeoutDistance;
 uniform vec2 chase;
-uniform float hand,anchor,peak,shelf,insideLimit; uniform float age, speed, height, peel, drift, chop, power, seed, spacing, offset, time;
+uniform float hand,anchor,peak,shelf,insideLimit,closes,ease,beached,bank; uniform float age, speed, height, peel, drift, chop, power, seed, spacing, offset, time;
 float wavePocket(float t){
- float closing=closeoutDistance*smoothstep(-4.3,-.55,t-insideLimit/speed);
+ float closing=closeoutDistance*smoothstep(-4.3,-.55,t-closes/speed);
  return anchor+peak+hand*(peel*(t+6.)+closing)+(closeoutDistance>0. ? .55 : 1.2)*sin(t+seed);
 }
 attribute vec2 rest;
@@ -51,7 +51,7 @@ export const sectionGLSL = `
  float crest=center+drift*x+.38*sin(x*.118+t*.47);
  float pocket=wavePocket(t);
  float trail=hand*(pocket-x);
- float zone=(1.-smoothstep(70.,155.,abs(x)))*smoothstep(shelf-36.,shelf,center)*(1.-smoothstep(insideLimit,insideLimit+32.,center));
+ float zone=(1.-smoothstep(70.,155.,abs(x-bank)))*smoothstep(shelf-36.,shelf,center)*(1.-smoothstep(insideLimit+.3*ease,insideLimit+.3*ease+32.,center));
  float big=smoothstep(6.,8.,height);
  // Mirror Ocean.section: the pitch travels across the standing wall,
  // then the impact propagates shoreward as a separate rolling front.
@@ -62,7 +62,11 @@ export const sectionGLSL = `
  if(height<=6.) release=.68+trail/max(5.6,peel*fallTime*breakShape.x)
     +breakShape.w*(sin(x*.31+seed)+.4*sin(x*.71-t*.44));
  float plunge=release+big*smoothstep(.18,.83,release)*(.046*sin(x*.39-t*1.24)+.021*cos(x*.92+t*1.9));
- if(closeoutDistance>0.) plunge+=.98*smoothstep(-3.35,-.85,t-insideLimit/speed)*smoothstep(.08,.49,release);
+ if(closeoutDistance>0.){
+   float since=t-closes/speed;
+   plunge+=.98*smoothstep(-3.35,-.85,since)*(1.-smoothstep(1.5,4.,since))*smoothstep(.08,.49,release);
+ }
+ if(beached>.5 && ease>0.) plunge=mix(plunge,max(plunge,1.32),smoothstep(insideLimit,insideLimit+11.,center));
  // Extend the opening to the trailing lens, behind the board only.
  // The board, the exit and all other camera views retain the true profile.
  float behind=hand*(chase.x-x);
@@ -91,7 +95,7 @@ export const sectionGLSL = `
    foamHeight=zone*smoothstep(.92,1.28,plunge)*(.105+.156*hollow+breakShape.z*.54)*(1.-.67*smoothstep(1.42,3.4,plunge));
  }
  float along=x/(1.+3.*big);
- float scale=height*(.92+.29*big+.055*sin(along*.31+seed)+.03*sin(along*.71-t))*(.46+.54*zone)*(1.-smoothstep(insideLimit,insideLimit+42.,center));
+ float scale=height*(.92+.29*big+.055*sin(along*.31+seed)+.03*sin(along*.71-t))*(.46+.54*zone)*(1.-(ease>0. ? .4*smoothstep(insideLimit-ease,insideLimit,center) : 0.))*(1.-smoothstep(insideLimit+.3*ease,insideLimit+.3*ease+42.,center));
  float h=scale*(1.-.7*broken);
  float width=scale;
 `
@@ -101,8 +105,8 @@ export const vertex =
 #include <shadowmap_pars_vertex>
 uniform float coastType,focus;
 void main(){
- // Every sheet is flat where it meets the next, so only the near one moves.
- float x=position.x+(offset==0. ? focus : 0.);
+ // Sheets are flat where they meet, so each can slide along the coast.
+ float x=position.x+(offset==0. ? focus : bank);
  float t=age+offset*spacing/speed;
  ${sectionGLSL}
  float fold=mix(roll,curl,smoothstep(-.11,.2,rest.x));
@@ -192,7 +196,7 @@ void main(){
 
  z+=edge*turbulence*.57;
  if(coastType>.5){
-   float activeWave=smoothstep(.1,1.,h)*(1.-.87*smoothstep(160.,310.,abs(x)));
+   float activeWave=smoothstep(.1,1.,h)*(1.-.87*smoothstep(160.,310.,abs(x-bank)));
    p.y*=activeWave;
    wave*=activeWave;
  }
@@ -213,6 +217,7 @@ export const fragment =
 uniform bool receiveShadow;
 #include <shadowmask_pars_fragment>
 uniform sampler2D detail,coastline,field;
+uniform float bank;
 uniform sampler2D reflection;
 uniform mat4 reflectedView;
 uniform float reflectedLevel;
@@ -318,7 +323,7 @@ void main(){
  // Only a thin, upright crest lets light through. Flat water on top is deep.
  crest*=1.-.62*smoothstep(.55,.94,level)*(1.-info.y);
  float light=clamp(dot(n,sun)*.35+.62,0.,1.);
- if(coastType>.5)crest*=1.-.88*smoothstep(148.,276.,abs(pos.x));
+ if(coastType>.5)crest*=1.-.88*smoothstep(148.,276.,abs(pos.x-bank));
  float shore=128.;
  if(coastType>.5)shore=128.-255.*texture2D(coastline,(pos.xz+1601.)/3200.).r;
  vec3 sea;

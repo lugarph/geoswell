@@ -87,6 +87,15 @@ export class Rig {
       eye.y -= tube * 0.47
     }
     if (longboard && portrait) eye.z += 0.82
+    // Swing around behind the surfer to show the beach they have reached.
+    const ashore = s.landed ? smooth(0.55, 2.2, t) : 0
+    if (ashore) {
+      const from = Math.atan2(eye.x - x, eye.z - z)
+      const turn = Math.atan2(-side * 2.4, -5.4) - from
+      const angle = from + Math.atan2(Math.sin(turn), Math.cos(turn)) * ashore
+      const radius = T.MathUtils.lerp(Math.hypot(eye.x - x, eye.z - z), 5.9, ashore)
+      eye.set(x + radius * Math.sin(angle), eye.y + 1.3 * ashore, z + radius * Math.cos(angle))
+    }
     eye.y = Math.max(eye.y, s.ocean.surface(eye.x, eye.z, age) + 0.47)
     const aim = new V(x + side * (0.36 - 0.6 * pass), y + 0.86 + 0.14 * close, z)
     this.move(0, eye, aim, (portrait ? 67 : 50) + 5 * close)
@@ -180,7 +189,8 @@ export class Rig {
       const tube = reef ? hollow * smooth(-0.08, 0.32, wave.plunge) : hollow
       // On the inside the curtain can land between the lens and the
       // board. Track closer to the rider as the open section shrinks.
-      const closing = smooth(-3.6, -1.4, age - s.ocean.inside / s.ocean.speed)
+      const since = s.ocean.sinceClose(age)
+      const closing = smooth(-3.6, -1.4, since) * (1 - smooth(1.5, 4, since))
       const depth = smooth(0.21, 0.83, wave.plunge)
       const distance = reef
         ? 3.6 - 0.84 * depth - closing * (0.54 - 0.25 * depth)

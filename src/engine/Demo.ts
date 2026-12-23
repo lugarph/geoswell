@@ -44,6 +44,8 @@ export class Demo {
           power: 1,
           shelf: -32,
           inside: 59,
+          reach: 0,
+          start: cloud9.start,
         },
         breaks.cloud9,
       ),

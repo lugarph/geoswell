@@ -52,7 +52,7 @@ function ride(id: string, stall: number, pumpAt: number, press = 0.32, cycle = 0
   const spot = spotFor(id)
   const o = new Ocean(spot.conditions, spot)
   const sim = new Simulation(o)
-  for (let i = 0; i < 2400 && !sim.ended; i++) {
+  for (let i = 0; i < 6000 && !sim.ended; i++) {
     const t = sim.duration
     sim.tick({
       action: t === 0 || (t >= pumpAt && (t - pumpAt) % cycle < press),

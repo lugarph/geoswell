@@ -105,7 +105,9 @@ async function check(mobile) {
   await page.locator('.barrel-cue').waitFor()
   await page.keyboard.up('Space')
   await wait(620)
-  for (let i = 0; i < 4; i++) {
+  // Keep pumping to the end of the reef.
+  const finished = page.locator('article h1')
+  for (let i = 0; i < 50 && !(await finished.isVisible()); i++) {
     await page.keyboard.down('d')
     await page.keyboard.down('Space')
     await wait(340)

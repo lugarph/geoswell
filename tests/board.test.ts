@@ -60,7 +60,7 @@ test('beginner trim can finish hands-free but each advanced and expert break dem
   for (const p of spots) {
     if (p.difficulty === 'Intermediate') continue
     const s = new Simulation(new Ocean(p.conditions, p))
-    for (let i = 0; i < 2500 && !s.ended; i++)
+    for (let i = 0; i < 6000 && !s.ended; i++)
       s.tick({ action: s.phase === 'paddle', turn: 0, drive: 0 })
     assert.equal(s.phase, p.difficulty === 'Beginner' ? 'complete' : 'wipeout', p.id)
     if (s.ocean.big) assert.equal(s.fall, 'Missed the bottom turn', p.id)

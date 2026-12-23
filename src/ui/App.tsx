@@ -957,7 +957,7 @@ export function App({ spot, onMap }: { spot: Spot; onMap: () => void }) {
             )}
             {(panel === 9 || panel === 10) && sim && (
               <>
-                <p>{sim.fall || spot.name + ' · ' + mode}</p>
+                <p>{sim.fall || (sim.ending && sim.ending + ' · ') + spot.name + ' · ' + mode}</p>
                 <h1>{sim.score} pts</h1>
                 <p>
                   {sim.duration.toFixed(1)} s ride · {Math.round(sim.distance)} m ·{' '}

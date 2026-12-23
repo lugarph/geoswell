@@ -102,7 +102,8 @@ export function PumpTiming({ sim }: { sim: Simulation }) {
 
 export function BarrelCue({ sim }: { sim: Simulation }) {
   const wave = sim.wave
-  const closing = wave.plunge > 0.94 || sim.ocean.inside / sim.ocean.speed - sim.age < 3
+  const since = sim.ocean.sinceClose(sim.age)
+  const closing = wave.plunge > 0.94 || (since > -3 && since < 1)
   const pump = sim.inTube || closing || (sim.barrel > 0 && wave.release > 0.18)
   const exit = sim.barrelExit && !sim.inTube && wave.release < 0.27
   const railRisk = sim.danger > 0.21 && wave.plunge < 1

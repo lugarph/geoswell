@@ -42,6 +42,8 @@ export const spot = {
   peak: 42,
   shelf: -32,
   inside: 59,
+  // How far in the wave runs where no beach stops it.
+  reach: 112,
   exposure: 1.18,
   peel: 6.9,
   power: 1,
@@ -69,14 +71,15 @@ export const seminyak: Spot = {
   hand: -1,
   difficulty: 'Intermediate',
   peak: 35,
-  shelf: -21,
+  shelf: -74,
   inside: 68,
+  reach: 400,
   exposure: 0.86,
   peel: 5.8,
   power: 0.55,
   catchWindow: 1.12,
-  start: { x: 0, z: 6 },
-  limits: { xmin: -53, xmax: 44, zmin: -20, zmax: 29 },
+  start: { x: 0, z: -45 },
+  limits: { xmin: -53, xmax: 44, zmin: -62, zmax: 29 },
   conditions: {
     ...defaults,
     height: 2.55,
@@ -106,7 +109,9 @@ const uluwatu: Spot = {
   power: 0.81,
   shelf: -40,
   inside: 106,
+  reach: 205,
   exposure: 1.27,
+  start: { x: 0, z: 6 },
   limits: { xmin: -45, xmax: 25, zmin: -35, zmax: 30 },
   conditions: {
     ...defaults,
@@ -138,6 +143,7 @@ const waikiki: Spot = {
   power: 0.08,
   shelf: -37,
   inside: 97,
+  reach: 400,
   exposure: 0.54,
   conditions: {
     ...defaults,
@@ -166,6 +172,7 @@ const pipeline: Spot = {
   power: 1,
   shelf: -22,
   inside: 54,
+  reach: 400,
   exposure: 1.38,
   limits: { xmin: -39, xmax: 34, zmin: -21, zmax: 20 },
   conditions: {
@@ -201,6 +208,7 @@ const teahupoo: Spot = {
   power: 1.18,
   shelf: -14,
   inside: 52,
+  reach: 92,
   exposure: 1.67,
   limits: { xmin: -36, xmax: 28, zmin: -14, zmax: 20 },
   conditions: {
@@ -235,6 +243,7 @@ const nazare: Spot = {
   power: 0.1,
   shelf: -53,
   inside: 96,
+  reach: 260,
   exposure: 2.12,
   limits: { xmin: -35, xmax: 46, zmin: -41, zmax: 27 },
   conditions: {
@@ -269,6 +278,7 @@ const mavericks: Spot = {
   power: 0.21,
   shelf: -46,
   inside: 92,
+  reach: 235,
   exposure: 1.76,
   conditions: {
     ...defaults,
@@ -297,6 +307,7 @@ const guiuan: Spot = {
   power: 0.95,
   shelf: -28,
   inside: 71,
+  reach: 400,
   exposure: 1.22,
   limits: { xmin: -46, xmax: 29, zmin: -25, zmax: 24 },
   conditions: {
@@ -324,10 +335,12 @@ const sanjuan: Spot = {
   peak: 33,
   peel: 5.5,
   power: 0.44,
-  shelf: -22,
+  shelf: -74,
   inside: 62,
+  reach: 400,
   exposure: 0.84,
-  limits: { xmin: -47, xmax: 36, zmin: -22, zmax: 20 },
+  start: { x: 0, z: -45 },
+  limits: { xmin: -47, xmax: 36, zmin: -62, zmax: 20 },
   conditions: {
     ...defaults,
     height: 2.4,
@@ -354,10 +367,12 @@ const sabang: Spot = {
   peak: -29,
   peel: 4.9,
   power: 0.24,
-  shelf: -27,
+  shelf: -74,
   inside: 72,
+  reach: 400,
   exposure: 0.72,
-  limits: { xmin: -46, xmax: 32, zmin: -24, zmax: 22 },
+  start: { x: 0, z: -45 },
+  limits: { xmin: -46, xmax: 32, zmin: -62, zmax: 22 },
   conditions: {
     ...defaults,
     height: 1.8,
@@ -387,6 +402,7 @@ const elnido: Spot = {
   power: 0.52,
   shelf: -32,
   inside: 86,
+  reach: 400,
   exposure: 0.9,
   limits: { xmin: -50, xmax: 36, zmin: -31, zmax: 25 },
   conditions: {
@@ -415,8 +431,9 @@ const longbeach: Spot = {
   peak: 28,
   peel: 4.7,
   power: 0.14,
-  shelf: -30,
+  shelf: -74,
   inside: 103,
+  reach: 400,
   exposure: 0.64,
   conditions: {
     ...defaults,
@@ -428,6 +445,8 @@ const longbeach: Spot = {
     hour: 12,
     difficulty: 0.55,
   },
+  start: { x: 0, z: -45 },
+  limits: { xmin: -57, xmax: 38, zmin: -62, zmax: 30 },
 }
 const bondi: Spot = {
   ...spot,
@@ -448,10 +467,12 @@ const bondi: Spot = {
   peak: 36,
   peel: 6,
   power: 0.61,
-  shelf: -24,
+  shelf: -74,
   inside: 59,
+  reach: 400,
   exposure: 0.94,
-  limits: { xmin: -43, xmax: 34, zmin: -24, zmax: 21 },
+  start: { x: 0, z: -45 },
+  limits: { xmin: -43, xmax: 34, zmin: -62, zmax: 21 },
   conditions: {
     ...defaults,
     height: 2.5,
@@ -485,6 +506,7 @@ const esperance: Spot = {
   power: 0.94,
   shelf: -31,
   inside: 78,
+  reach: 400,
   exposure: 1.12,
   limits: { xmin: -48, xmax: 35, zmin: -27, zmax: 23 },
   conditions: {
