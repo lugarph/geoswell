@@ -37,6 +37,7 @@ export class Demo {
         },
         {
           ...spot,
+          difficulty: 'Beginner',
           catchWindow: cloud9.catchWindow,
           peak: -spot.hand * 42,
           peel: cloud9.peel,

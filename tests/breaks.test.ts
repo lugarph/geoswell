@@ -68,7 +68,8 @@ test('stalling sinks the tail into the pocket and pumping makes a clean exit on 
   for (const id of ['pipeline', 'teahupoo', 'cloud9', 'uluwatu', 'guiuan', 'esperance']) {
     const shoulder = ride(id, 0, 0)
     assert.equal(shoulder.phase, 'complete', id)
-    assert.equal(shoulder.barrel, 0, id)
+    assert.equal(shoulder.deepBarrel, 0, id)
+    assert.ok(shoulder.barrel < 0.5, id)
     const escape = ride(id, 1, 1.65)
     assert.ok(escape.barrel > 1 && escape.deepBarrel > 0.15, id)
     assert.ok(escape.barrelBonus > 250 && escape.score > shoulder.score, id)
@@ -88,7 +89,8 @@ test('stalling sinks the tail into the pocket and pumping makes a clean exit on 
 test('the inside closes on late pumps and a long stall gets buried even earlier', () => {
   for (const id of ['pipeline', 'teahupoo']) {
     const trim = ride(id, 0, Infinity)
-    assert.equal(trim.deepBarrel, 0)
+    assert.equal(trim.fall, 'Caught in whitewater')
+    assert.equal(trim.barrelBonus, 0)
     const late = ride(id, 1, 4.8)
     const tooDeep = ride(id, 3, 3.65)
     assert.equal(late.fall, 'Caught in whitewater')

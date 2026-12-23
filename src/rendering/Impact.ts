@@ -1,5 +1,6 @@
 import * as T from 'three'
 import type { Wipeout } from '../engine/Wipeout'
+import { trackPixels } from './pointSize'
 
 // A hollow crown of thrown water, fine fast droplets and a slower mist core.
 export class Impact extends T.Points<T.BufferGeometry, T.ShaderMaterial> {
@@ -43,7 +44,7 @@ export class Impact extends T.Points<T.BufferGeometry, T.ShaderMaterial> {
           float size=mix(.014+.093*grain*grain,.16+t*.48,mist);
           vec4 clip=projectionMatrix*modelViewMatrix*vec4(p,1.);
           gl_Position=clip;
-          gl_PointSize=clamp(size*pixels/clip.w,1.,142.);
+          gl_PointSize=clamp(size*pixels/clip.w,1.,.165*pixels);
           opacity=step(0.,life)*(1.-smoothstep(.32,1.14,t))*mix(.85,.115,mist);
         }`,
         fragmentShader: `
@@ -57,6 +58,7 @@ export class Impact extends T.Points<T.BufferGeometry, T.ShaderMaterial> {
         }`,
       }),
     )
+    trackPixels(this, this.material.uniforms.pixels as T.IUniform<number>)
     this.frustumCulled = false
     this.visible = false
   }
@@ -67,6 +69,5 @@ export class Impact extends T.Points<T.BufferGeometry, T.ShaderMaterial> {
     const u = this.material.uniforms
     u.clock.value = sinceImpact
     u.power.value = crash.strength
-    u.pixels.value = innerHeight
   }
 }

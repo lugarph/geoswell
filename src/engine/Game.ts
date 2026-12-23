@@ -12,10 +12,12 @@ import { flyover, flightDuration, approach } from '../camera/Flyover'
 import { Rig } from '../camera/Rig'
 import { Controls } from '../input/Controls'
 import { Demo } from './Demo'
+import { AutoQuality } from './AutoQuality'
 import { Whitewater } from '../rendering/Whitewater'
 import { SharkPass } from '../rendering/Shark'
 import { Impact } from '../rendering/Impact'
 import { Wake } from '../rendering/Wake'
+const display = { cap: 0 }
 export type Screen = 'flyover' | 'home' | 'explore' | 'play' | 'demo'
 export class Game {
   scene = new T.Scene()
@@ -48,7 +50,7 @@ export class Game {
   acc = 0
   fps = 0
   frames = 0
-  sample = 0
+  private tuner = new AutoQuality(display)
   auto = true
   level = 2
   start: Start
@@ -108,7 +110,11 @@ export class Game {
   }
   quality(level: number) {
     this.auto = level === -1
-    this.level = this.auto ? 2 : level
+    this.tuner = new AutoQuality(display)
+    this.setLevel(this.auto ? 2 : level)
+  }
+  private setLevel(level: number) {
+    this.level = level
     this.water.resolution(this.level)
     this.resize()
     this.renderer.shadowMap.enabled = this.level >= 2
@@ -247,9 +253,12 @@ export class Game {
       this.wake.update(
         g,
         frame.time,
-        smooth(0, 0.42, frame.duration) *
+        frame.contact *
+          smooth(0, 0.42, frame.duration) *
           (0.44 +
             0.53 * speed +
+            0.65 * frame.slip +
+            1.2 * frame.impact +
             0.66 * Math.abs(edge) +
             0.41 * frame.bottomLoad +
             0.89 * frame.rebound +
@@ -346,6 +355,7 @@ export class Game {
     if (g.visible && this.wake.visible) course.set(Math.sin(g.rotation.y), Math.cos(g.rotation.y))
     else course.set(0, 0)
     if (this.screen === 'explore') this.water.uniforms.board.value.y = -22
+    this.water.follow(o, this.screen === 'explore' ? undefined : g.position.x)
     const coast = r.scenic
     const extent = coast ? Math.max(40, r.radius * 1.1) : 5
     const shadow = this.sun.shadow
@@ -409,8 +419,7 @@ export class Game {
     const dt = Math.min(0.1, (now - this.prev) * 0.001)
     this.prev = now
     if (this.paused || this.demo?.paused || this.demo?.finished) {
-      this.sample = now
-      this.frames = 0
+      this.tuner.pause()
       return
     }
     if (this.demo) {
@@ -435,15 +444,9 @@ export class Game {
     this.render()
     const refresh = this.screen === 'play' && this.sim.pump.visible ? 2 : 5
     if (++this.frames % refresh === 0 || this.demo?.finished) this.onUpdate()
-    if (now - this.sample > 2000) {
-      this.fps = Math.round((this.frames * 1000) / (now - this.sample))
-      if (this.sample && this.auto && this.fps < 36 && this.level > 0) {
-        this.quality(this.level - 1)
-        this.auto = true
-      }
-      this.sample = now
-      this.frames = 0
-    }
+    const level = this.tuner.frame(now, this.level, this.screen !== 'play' || this.sim.phase !== 'ride')
+    this.fps = this.tuner.fps
+    if (this.auto && level !== this.level) this.setLevel(level)
   }
   private release(root: T.Object3D) {
     root.traverse((obj) => {

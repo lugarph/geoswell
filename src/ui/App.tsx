@@ -2,7 +2,7 @@ import { coasts } from '../locations/coasts'
 import { flightDuration, transitionOpacity } from '../camera/Flyover'
 import './flyover.css'
 import { Flag } from './Flag'
-import { useState, useRef, useEffect, type ReactNode } from 'react'
+import { Fragment, useState, useRef, useEffect, type ReactNode } from 'react'
 import {
   ArrowRight,
   CirclePlay,
@@ -38,7 +38,7 @@ import {
   EyeOff,
   Keyboard,
 } from 'lucide-react'
-import { BarrelCue, PumpTiming, SurfControls } from './SurfControls'
+import { BarrelCue, DropCue, PumpTiming, SurfControls } from './SurfControls'
 import { HowToPlay } from './HowToPlay'
 import { Game, type Screen } from '../engine/Game'
 import { type Spot, type Conditions } from '../locations/cloud9'
@@ -626,7 +626,9 @@ export function App({ spot, onMap }: { spot: Spot; onMap: () => void }) {
           )}
           {play && sim && !sim.ended && (
             <>
-              {sim.phase === 'ride' && sim.pump.visible && sim.danger < 0.21 ? (
+              {sim.dropCue || (sim.phase === 'ride' && sim.slip > 0.5) ? (
+                <DropCue sim={sim} />
+              ) : sim.phase === 'ride' && sim.pump.visible && sim.danger < 0.21 ? (
                 <PumpTiming sim={sim} />
               ) : sim.phase === 'ride' && sim.ocean.closeoutDistance > 0 ? (
                 <BarrelCue sim={sim} />
@@ -891,7 +893,7 @@ export function App({ spot, onMap }: { spot: Spot; onMap: () => void }) {
                 <p>
                   Hold Space or Paddle as the face approaches to stand.{' '}
                   {c.height > 6
-                    ? 'Tap D halfway down to turn early, or let the board run deeper. Release as the board comes across the face.'
+                    ? 'Halfway down, hold D or steer right to set the rail. Release as the board turns across the face. Ease off if the tail slides.'
                     : sim?.ocean.closeoutDistance
                       ? 'Release after takeoff. Hold S or pull the stick down to stall. Release the stall when the lip wraps around you.'
                       : 'Let the board settle, then use short turns.'}
@@ -921,9 +923,9 @@ export function App({ spot, onMap }: { spot: Spot; onMap: () => void }) {
             {panel === 8 && (
               <>
                 <p>
-                  One wave sequence worldwide each UTC day. Score distance, time, speed, alternating
-                  turns and time inside the barrel.{' '}
-                  {c.height > 6 && 'A clean first bottom turn earns points when you initiate it.'}
+                  One wave sequence worldwide each UTC day. Score with fast, deep turns close to the
+                  breaking section, time inside the barrel and a clean exit. Mix your turns, as repeats
+                  earn less.
                 </p>
                 <button
                   className="primary pill wide"
@@ -947,9 +949,12 @@ export function App({ spot, onMap }: { spot: Spot; onMap: () => void }) {
                     </>
                   )}
                   <br />
-                  {sim.turns} {sim.turns === 1 ? 'turn' : 'turns'} · {sim.cutbacks}{' '}
-                  {sim.cutbacks === 1 ? 'cutback' : 'cutbacks'} · {Math.round(sim.maxSpeed * 3.6)} km/h
-                  top speed
+                  {Object.entries(sim.scoring.moves).map(([move, count]) => (
+                    <Fragment key={move}>
+                      {count} × {move} ·{' '}
+                    </Fragment>
+                  ))}
+                  {Math.round(sim.maxSpeed * 3.6)} km/h top speed
                 </p>
                 <button className="primary pill wide" onClick={() => go('play')}>
                   <RotateCcw />

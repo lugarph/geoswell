@@ -91,9 +91,10 @@ export const vertex =
   waveInputs +
   `
 #include <shadowmap_pars_vertex>
-uniform float coastType;
+uniform float coastType,focus;
 void main(){
- float x=position.x;
+ // Every sheet is flat where it meets the next, so only the near one moves.
+ float x=position.x+(offset==0. ? focus : 0.);
  float t=age+offset*spacing/speed;
  ${sectionGLSL}
  float fold=mix(roll,curl,smoothstep(-.11,.2,rest.x));

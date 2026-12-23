@@ -1,5 +1,6 @@
 import * as T from 'three'
 import type { Surfer } from '../surfer/Surfer'
+import { trackPixels } from './pointSize'
 
 // Sample the moving tail for both spray and foam. Droplets keep their launch direction
 // through a cutback instead of rotating with the board as it turns.
@@ -58,7 +59,7 @@ export class Wake extends T.Points<T.BufferGeometry, T.ShaderMaterial> {
         p.y+=t*(.45+abs(position.y-.5)*3.3*splash-5.8*t)+side*.13*throwDir.w;
         vec4 q=projectionMatrix*viewMatrix*vec4(p,1.);
         gl_Position=q;
-        gl_PointSize=clamp((.006+.044*position.z*position.z)*size/max(.1,q.w),1.,38.);
+        gl_PointSize=clamp((.006+.044*position.z*position.z)*size/max(.1,q.w),1.,.045*size);
         a=(1.-smoothstep(.16,1.,t/life))*.51*fan*smoothstep(.02,.48,power);
       }`,
         fragmentShader: `varying float a;void main(){gl_FragColor=vec4(.86,.99,1.,a*(1.-smoothstep(.015,.5,length(gl_PointCoord-.5))));}`,
@@ -66,6 +67,7 @@ export class Wake extends T.Points<T.BufferGeometry, T.ShaderMaterial> {
     )
     this.material.uniforms.trail.value = this.trail
     this.material.uniforms.launch.value = this.launch
+    trackPixels(this, this.material.uniforms.size as T.IUniform<number>)
     this.frustumCulled = false
   }
   reset() {
@@ -82,7 +84,6 @@ export class Wake extends T.Points<T.BufferGeometry, T.ShaderMaterial> {
   ) {
     const u = this.material.uniforms
     u.clock.value = time
-    u.size.value = innerHeight
     u.current.value = current
     // Keep a full second of history on a big face, where a single
     // second of travel can leave a twenty metre streak.

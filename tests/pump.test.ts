@@ -1,5 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { bottomTurn } from './ride.ts'
 import { Pump } from '../src/engine/Pump.ts'
 import { Simulation, step } from '../src/engine/Simulation.ts'
 import { Ocean } from '../src/ocean/wave.ts'
@@ -73,11 +74,12 @@ test('big boards can generate drive after rounding the bottom turn', () => {
   for (const id of ['mavericks', 'nazare']) {
     const spot = spotFor(id)
     const s = new Simulation(new Ocean(spot.conditions, spot))
+    const turn = bottomTurn()
     let peak = 0
     for (let i = 0; i < 1500 && s.duration < 6.2 && !s.ended; i++) {
       const t = s.duration
-      const climb = t >= 4 && (t - 4) % 1.05 < 0.45
-      s.tick({ action: !t || climb, turn: t < 4 ? 0 : climb ? 1 : -1, drive: 0 })
+      const climb = t >= 4.4 && (t - 4.4) % 1.05 < 0.45
+      s.tick({ action: !t || climb, turn: t < 4.4 ? turn(s) : climb ? 1 : -1, drive: 0 })
       peak = Math.max(peak, s.pump.drive)
     }
     assert.ok(peak > 0.3, id)

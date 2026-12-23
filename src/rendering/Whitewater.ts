@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { trackPixels } from './pointSize'
 import { smooth } from '../ocean/wave'
 import type { HoldDown } from '../engine/Wipeout'
 
@@ -55,7 +56,7 @@ void main(){
   vec4 clip=projectionMatrix*modelViewMatrix*vec4(p,1.);
   gl_Position=clip;
   float size=mix(.004+.034*pow(speed,5.),.27+.64*speed,mist);
-  gl_PointSize=clamp(size*pixels/max(.1,clip.w),1.,167.);
+  gl_PointSize=clamp(size*pixels/max(.1,clip.w),1.,.195*pixels);
   opacity=smoothstep(.38,1.35,clip.w)*(.35+.65*force)*mix(.73,.10,mist);
   opacity*=1.-smoothstep(depth-.16,depth+.56,p.y);
   if(mist>.5&&layer>0.)opacity*=.47;
@@ -125,6 +126,7 @@ export class Whitewater extends T.Group {
         depthWrite: false,
       }),
     )
+    trackPixels(particles, uniforms.pixels)
     particles.frustumCulled = false
     this.below = new T.Group()
     this.below.add(dome, particles)
@@ -162,7 +164,6 @@ export class Whitewater extends T.Group {
     u.force.value = hold.force
     u.spin.value = hold.spin
     u.side.value = hold.side
-    u.pixels.value = innerHeight
     const crossing = Math.abs(hold.lensDepthTime)
     u.veil.value = 1.24 * (1 - smooth(0.012, 0.31, crossing))
     this.wash.visible = crossing < 0.31

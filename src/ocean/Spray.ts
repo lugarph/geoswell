@@ -151,7 +151,7 @@ export function makeSpray(uniforms: Record<string, T.IUniform>) {
  alpha*=height>6. ? smoothstep(1.9,6.5,clip.w) : smoothstep(.32,1.6,clip.w);
  gl_Position=clip;
  if(alpha<.002)gl_Position=vec4(2.,2.,2.,1.);
- gl_PointSize=clamp(radius*pixels/clip.w,1.,124.);
+ gl_PointSize=clamp(radius*pixels/clip.w,1.,.145*pixels);
  }`
   const m = new T.ShaderMaterial({
     uniforms: { ...uniforms, offset: { value: 0 } },

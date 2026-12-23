@@ -57,6 +57,37 @@ export function SurfControls({ controls, action, target, direction = target }: P
   )
 }
 
+export function DropCue({ sim }: { sim: Simulation }) {
+  const stage = sim.dropCue
+  const sliding = sim.slip > 0.5
+  return (
+    <div className="prompt glass barrel-cue">
+      <span className="keyboard-cue">
+        {sliding ? (
+          'Sliding · ease off the rail'
+        ) : stage === 'run' ? (
+          'Let the board run'
+        ) : stage === 'set' ? (
+          <>
+            <kbd>D</kbd> Hold to turn across the face
+          </>
+        ) : (
+          'Release D · ride out the turn'
+        )}
+      </span>
+      <span className="touch-cue">
+        {sliding
+          ? 'Ease off'
+          : stage === 'run'
+            ? 'Let it run'
+            : stage === 'set'
+              ? '→ Hold right to turn'
+              : 'Center the stick'}
+      </span>
+    </div>
+  )
+}
+
 export function PumpTiming({ sim }: { sim: Simulation }) {
   const { pump } = sim
   return (

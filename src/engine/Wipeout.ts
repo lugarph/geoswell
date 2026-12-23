@@ -69,14 +69,14 @@ export class Wipeout {
   hold?: HoldDown
   constructor(s: Simulation) {
     const { x, z, vx, vz, ocean: o } = s
-    const y = o.surface(x, z, s.age) + 0.045
+    const y = s.y
     // Roll once per wipeout at Esperance. The sighting is purely visual.
     const draw = o.spot.id === 'esperance' ? Math.random() : 1
     this.sharkDirection = draw < 0.125 ? -1 : draw < 0.25 ? 1 : 0
     this.strength = clamp(s.speed / 20, 0.42, 1.3)
     this.pitchOver = s.fall === 'Buried the nose'
     const kick = this.pitchOver ? 1.4 : 2.35 + this.strength
-    this.rider = { x, y: y + 0.8, z, vx: vx * 0.94, vy: kick, vz: vz * 0.88 + 1.5 }
+    this.rider = { x, y: y + 0.8, z, vx: vx * 0.94, vy: kick + clamp(s.vy, -1, 2), vz: vz * 0.88 + 1.5 }
     this.board = {
       x,
       y,

@@ -4,6 +4,8 @@ import { makeSpray } from './Spray'
 import * as T from 'three'
 import { profile, Ocean } from './wave'
 import { vertex, fragment, skyFn } from './shaders'
+import { column, meshFocus } from './columns'
+import { trackPixels } from '../rendering/pointSize'
 function sheet(n: number, steps: number) {
   const g = new T.BufferGeometry()
   const rows = [7, 6.5, 6.001]
@@ -29,10 +31,7 @@ function sheet(n: number, steps: number) {
     tangent = []
   for (let i = -n; i <= n; i++) {
     const u = i / n
-    const x =
-      u * 58 +
-      u ** 3 * 79 +
-      Math.sign(u) * (Math.pow(Math.abs(u), 12) * 123 + Math.pow(Math.abs(u), 48) * 3100)
+    const x = column(u)
     for (const [j, [z, y, b, a, f]] of points.entries()) {
       const A = points[Math.max(0, j - 1)],
         B = points[Math.min(points.length - 1, j + 1)]
@@ -73,6 +72,7 @@ export class Water extends T.Group {
     reflectedLevel: { value: 0 },
     peak: { value: 0 },
     chase: { value: new T.Vector2(0, 2) },
+    focus: { value: 0 },
     closeoutDistance: { value: 0 },
     breakShape: { value: new T.Vector4() },
     shelf: { value: 0 },
@@ -97,6 +97,7 @@ export class Water extends T.Group {
   }
   private spray: T.Points
   meshes: T.Mesh[] = []
+  private columns = 1
   constructor() {
     super()
     this.sky.wrapS = this.detail.wrapS = this.detail.wrapT = T.RepeatWrapping
@@ -119,6 +120,7 @@ export class Water extends T.Group {
     )
     dome.renderOrder = 10
     this.spray = makeSpray(this.uniforms)
+    trackPixels(this.spray, this.uniforms.pixels)
     this.add(dome, this.spray)
     this.resolution(2)
   }
@@ -130,7 +132,8 @@ export class Water extends T.Group {
     }
     this.meshes = []
     this.uniforms.quality.value = level
-    const near = sheet([220, 340, 590, 800][level], level > 1 ? 5 : 3)
+    this.columns = [220, 340, 590, 800][level]
+    const near = sheet(this.columns, level > 1 ? 5 : 3)
     const mid = sheet(level > 1 ? 131 : 81, 1)
     const far = sheet(26, 1)
     for (let i = -24; i <= 12; i++) {
@@ -154,6 +157,10 @@ export class Water extends T.Group {
       this.add(m)
       this.meshes.push(m)
     }
+  }
+  // Keep the finest part of the breaking wave around the surfer.
+  follow(o: Ocean, x?: number) {
+    this.uniforms.focus.value = x === undefined ? 0 : meshFocus(o, x, this.columns)
   }
   update(o: Ocean, age: number, time = age) {
     if (!this.coastline) {
@@ -193,7 +200,6 @@ export class Water extends T.Group {
       insideLimit: o.inside,
       beach: o.spot.type === 'Beach' ? 1 : 0,
       anchor: o.anchor,
-      pixels: innerHeight,
       wind: Math.cos(((o.c.windFrom - o.spot.bearing) * Math.PI) / 180) * -o.c.wind * 0.08,
       age,
       time,
