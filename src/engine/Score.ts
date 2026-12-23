@@ -1,6 +1,6 @@
 import { clamp, smooth } from '../ocean/wave.ts'
 
-export type Move = 'Bottom turn' | 'Top turn' | 'Snap' | 'Cutback'
+export type Move = 'Bottom turn' | 'Top turn' | 'Snap' | 'Cutback' | 'Air'
 // Velocities are relative to the travelling wave. Positive down is toward the
 // trough. Line runs from 0 at the crest to about 1 at the foot of the face.
 type Ride = {
@@ -14,9 +14,16 @@ type Ride = {
   peel: number
   rebound: number
   cutbacks: number
+  airs: number
 }
 
-const worth: Record<Move, number> = { 'Bottom turn': 120, 'Top turn': 160, Snap: 240, Cutback: 320 }
+const worth: Record<Move, number> = {
+  'Bottom turn': 120,
+  'Top turn': 160,
+  Snap: 240,
+  Cutback: 320,
+  Air: 360,
+}
 // Smallest change of course, in radians, that ends one turn and starts another.
 const settle = 0.12
 
@@ -38,11 +45,17 @@ export class Score {
   private snap = 0
   private set = 0
   private cutbacks = 0
+  private airs = 0
 
   update(r: Ride) {
     if (r.cutbacks > this.cutbacks) {
       this.cutbacks = r.cutbacks
       this.award('Cutback', 1, r.height)
+      this.side = 0
+    }
+    if (r.airs > this.airs) {
+      this.airs = r.airs
+      this.award('Air', 1, r.height)
       this.side = 0
     }
     // Course has no useful extreme while the board is stalled or reversing.

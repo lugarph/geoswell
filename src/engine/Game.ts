@@ -11,6 +11,7 @@ import { Simulation, step, type Start } from './Simulation'
 import { flyover, flightDuration, approach } from '../camera/Flyover'
 import { Rig } from '../camera/Rig'
 import { Controls } from '../input/Controls'
+import { boardScale } from './Board'
 import { Demo } from './Demo'
 import { AutoQuality } from './AutoQuality'
 import { Whitewater } from '../rendering/Whitewater'
@@ -73,14 +74,7 @@ export class Game {
     this.sun.shadow.mapSize.set(1536, 1536)
     r.shadowMap.type = T.PCFShadowMap
     this.scene.add(this.wake)
-    this.surfer.deck.scale.z =
-      spot.id === 'waikiki'
-        ? 1.55
-        : spot.difficulty === 'Extreme'
-          ? 1.31
-          : spot.difficulty === 'Beginner'
-            ? 1.26
-            : 1
+    this.surfer.deck.scale.z = boardScale(spot)
     this.scene.fog = new T.FogExp2(0xb1d7e6, coasts[spot.id].water?.fog ?? 0.00112)
     const terrain = island(spot, this.materials, this.water.field).then((i) => {
       if (this.abort.signal.aborted) this.release(i)

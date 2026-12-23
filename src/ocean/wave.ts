@@ -87,11 +87,24 @@ export class Ocean {
   }
   get peel() {
     if (this.big) return this.spot.peel * Math.sqrt(this.c.height / 13) + this.drift * 1.5
-    return this.spot.peel + 0.32 * (this.c.height - 3) + this.drift * 2
+    // Shoaling water makes a reef break run faster. Sand bars even it out.
+    const shoal = this.spot.type === 'Beach' ? 0.13 : 0.3
+    return (
+      this.spot.peel +
+      0.32 * (this.c.height - 3) +
+      this.drift * 2 -
+      shoal * (this.c.tide - this.spot.conditions.tide)
+    )
   }
   get curl() {
     if (this.big) return clamp(this.spot.power - this.c.tide * 0.025, 0.06, 0.26)
-    return clamp(this.spot.power - this.c.tide * 0.09 + 0.04, Math.min(0.72, this.spot.power), 1)
+    // Offshore wind holds the lip up. An onshore wind crumbles it early.
+    const crumble = 0.0085 * Math.max(0, this.onshore())
+    return clamp(
+      this.spot.power - this.c.tide * 0.09 + 0.04 - crumble,
+      Math.min(0.72, this.spot.power) * (1 - Math.min(0.45, crumble)),
+      1,
+    )
   }
   get pitchSpan() {
     return Math.max(5.6, this.peel * Math.sqrt((1.6 * this.c.height) / 9.81) * this.shape.span)
@@ -99,13 +112,19 @@ export class Ocean {
   get closeoutDistance() {
     return this.big || !this.shape.closeout ? 0 : this.pitchSpan * this.shape.closeout
   }
+  // Wind blowing toward the beach, in km/h.
+  private onshore(c = this.c) {
+    return c.wind * Math.cos(((c.windFrom - this.spot.bearing) * Math.PI) / 180)
+  }
+  // Extra roughness compared to a normal day at this break.
+  get bump() {
+    return Math.max(0, this.chop - this.chopFor(this.spot.conditions))
+  }
   get chop() {
-    return (
-      0.55 +
-      this.c.wind *
-        0.043 *
-        (1 + 0.5 * Math.cos(((this.c.windFrom - this.spot.bearing) * Math.PI) / 180))
-    )
+    return this.chopFor(this.c)
+  }
+  private chopFor(c: Conditions) {
+    return 0.55 + 0.043 * (c.wind + 0.5 * this.onshore(c))
   }
   private breakAdvance(time: number) {
     const fast = smooth(0.13, 0.2, this.curl)

@@ -1,4 +1,4 @@
-import { Board } from './Board.ts'
+import { Board, boardScale, bridge } from './Board.ts'
 import { Pump } from './Pump.ts'
 import { Score } from './Score.ts'
 import { Wipeout } from './Wipeout.ts'
@@ -60,6 +60,16 @@ export class Simulation {
     return this.board.slip
   }
   readonly assist: number
+  readonly length: number
+  // Water above the nose of the hull, in metres.
+  buried = 0
+  private lift = 0
+  // Fades after a cutback while the rider rebounds off the foam.
+  private rally = 0
+  // Seconds since a jump off the lip, or -1 while riding.
+  airTime = -1
+  airs = 0
+  private pressed = true
   vx = 0
   vz = 0
   heading = 0
@@ -125,6 +135,7 @@ export class Simulation {
   }
   constructor(ocean: Ocean, start: Start = ocean.spot.start) {
     this.ocean = ocean
+    this.length = boardScale(ocean.spot)
     this.assist =
       ocean.spot.difficulty === 'Beginner'
         ? 1
@@ -249,9 +260,11 @@ export class Simulation {
       const cutback = a.drive < -0.55 && this.rail > 0.37 && trail < (o.big && this.cutting ? 5 : 2)
       this.cutting = cutback
       const down = this.vz - o.speed - this.vx * o.drift
+      const jumped = a.action && !this.pressed && this.jump(line, along, down)
+      this.pressed = a.action
       this.pump.update(
         a.action,
-        this.duration > 0.45 && this.contact > 0.3 && a.drive >= -0.2 && !cutback,
+        this.duration > 0.45 && !jumped && this.contact > 0.3 && a.drive >= -0.2 && !cutback,
         along,
         o.big,
         dt,
@@ -310,7 +323,9 @@ export class Simulation {
           : 6 + 6 * smooth(1.4, 2.6, h)
         const pump = this.pump.drive * (1 - stall) * grip * thrust
         const drag =
-          (0.044 + 0.145 * stall + 0.012 * this.rail ** 2 + 0.03 * this.slip) * along * Math.abs(along)
+          (0.044 + 0.0042 * o.bump + 0.145 * stall + 0.012 * this.rail ** 2 + 0.03 * this.slip) *
+          along *
+          Math.abs(along)
         const guidance =
           this.assist * clamp((o.peel - along) * 0.95 + trail * 0.14, carving ? 0 : -1.8, 2.6)
         const trimForce = this.drive * (0.42 + 0.48 * this.assist) * push
@@ -323,12 +338,13 @@ export class Simulation {
           grip * this.rail * (cutback ? 3.2 : carving ? clamp(h * 6.7, 10, 25) : steering)
         const turnWork = (redirect * down) / Math.max(4, Math.abs(along))
         const acceleration = cutback
-          ? (-4.4 - along) * 4.1 * (0.5 * grip + 0.5 * water)
+          ? (-3 - along) * 5 * (0.5 * grip + 0.5 * water)
           : (power -
               drag +
               guidance +
               trimForce +
-              (this.reversed ? 4 * push : 0) -
+              // Swing off the foam and back down the line.
+              this.rally * clamp((o.peel * 1.12 - along) * 2.6, 0, 19) * (0.55 + 0.45 * push) -
               0.35 * this.pump.load -
               2.6 * this.rebound -
               2 * this.impact) *
@@ -353,20 +369,37 @@ export class Simulation {
         )
         this.turnToward(target + o.spot.hand * (0.14 * this.rail * pace - 0.46 * this.rebound), 16, 6.8)
       }
-      if (along < -1 && (cutback || !o.big)) this.reversed = true
+      if (along < -1 && (cutback || !o.big)) {
+        this.reversed = true
+        if (cutback && !o.big) this.rally = 1
+      }
+      if (!cutback) this.rally = Math.max(0, this.rally - dt / 1.5)
       if (this.reversed && along > 2) {
         this.cutbacks++
         this.reversed = false
       }
       this.x += this.vx * dt
       this.z += this.vz * dt
-      const waterHeight = o.surface(this.x, this.z, this.age)
+      const waterHeight = this.support()
       // Before the pop-up, the prone board is carried by the rising water.
       if (this.duration < (o.big ? 0.64 : this.pickupDuration)) this.board.float(waterHeight, dt)
-      else this.board.advance(waterHeight, this.compression, dt)
+      else {
+        // The rail grips the wall. Only a board leaving the lip is free.
+        const wall = o.big ? 0 : smooth(0.2, 0.34, line)
+        this.board.advance(waterHeight, this.compression, dt, wall)
+      }
+      if (this.airTime >= 0) {
+        this.airTime += dt
+        if (this.contact > 0.5) {
+          if (this.airTime > 0.3 && this.impact < 0.8) this.airs++
+          this.airTime = -1
+        }
+      }
       const section = this.wave
       const lip = o.point(this.x, this.age, 15)
-      const clearance = lip.y - this.y
+      // Bridging a trough lifts the hull, not the rider's line under the roof.
+      const under = this.y - this.lift
+      const clearance = lip.y - under
       this.inTube =
         section.roll > 0.73 &&
         (!hollow || section.release > 0.39) &&
@@ -375,7 +408,7 @@ export class Simulation {
         h > 1.7 &&
         lip.z > this.z &&
         // The curtain can touch down with an open roof behind it.
-        (o.big ? clearance > 1.1 : o.point(this.x, this.age, 11).y - this.y > 0.8)
+        (o.big ? clearance > 1.1 : o.point(this.x, this.age, 11).y - under > 0.8)
       if (this.inTube) {
         this.barrel += dt
         // Measure depth from the peeling edge, not the last sheet of
@@ -401,6 +434,7 @@ export class Simulation {
         peel: o.peel,
         rebound: this.rebound,
         cutbacks: this.cutbacks,
+        airs: this.airs,
       })
       this.edgeTime += dt
       if (
@@ -434,8 +468,11 @@ export class Simulation {
       const swallowed = o.whitewater(section, this.z) > 0.64
       const pearl = o.big && line > 1.01 && this.vz - o.speed > 0.35 && this.rail < -0.6
       const missed = o.big && line > 1.15 && down > 2 && !swallowed
-      const risk = line < 0.105 || swallowed || hit || pearl || missed || this.slip > 0.83
-      this.danger = clamp(this.danger + dt * (risk ? 2.6 + o.c.difficulty : -2.4))
+      // Foam pushes a board that meets it rail first. It buries one that stays.
+      const bounce = this.rally > 0 && line > 0.105 && !hit ? 0.42 : 1
+      const risk =
+        (line < 0.105 && this.airTime < 0) || swallowed || hit || pearl || missed || this.slip > 0.83
+      this.danger = clamp(this.danger + dt * (risk ? (2.6 + o.c.difficulty) * bounce : -2.4))
       const hardLanding = this.impact > 0.89 + 0.12 * this.assist
       if (this.danger >= 1 || (missed && line > 1.29) || hardLanding)
         this.finish(
@@ -462,6 +499,18 @@ export class Simulation {
         this.finish(hollow && (swallowed || this.inTube) ? 'Caught in whitewater' : '')
     }
     this.pose()
+  }
+  // Press at the top of a fast climb and the open lip throws the board clear.
+  // It lands back on the face. A pitching lip has no ramp to leave from.
+  private jump(line: number, along: number, down: number) {
+    const { ocean: o, wave } = this
+    if (o.big || line > 0.36 || line < 0.07 || down > -1.6 || along < 3.5) return false
+    if (this.inTube || wave.release > 0.48 || wave.trail < -14) return false
+    this.board.launch(1.5 + 0.34 * Math.min(4.5, -down))
+    this.airTime = 0
+    this.vz = o.speed + this.vx * o.drift + 0.9
+    this.yawRate = 0
+    return true
   }
   // Freeze the scored run, but carry its momentum onto the flats. Release
   // the rail and let the outgoing slope accelerate the board past the lip.
@@ -572,10 +621,31 @@ export class Simulation {
     this.yawRate = clamp(this.yawRate + accel * step, -limit, limit)
     this.heading += this.yawRate * step
   }
+  // Height at which the water carries the centre of the board.
+  private support() {
+    const { ocean: o, x, z, age: t } = this
+    const reach = 0.78 * this.length
+    const flat = reach * Math.cos(this.pitch)
+    const rise = reach * Math.sin(this.pitch)
+    const dx = Math.sin(this.yaw) * flat,
+      dz = Math.cos(this.yaw) * flat
+    const middle = o.surface(x, z, t)
+    // The nose has more rocker than the tail.
+    const nose = o.surface(x + dx, z + dz, t) - middle - rise - 0.035
+    const tail = o.surface(x - dx, z - dz, t) - middle + rise - 0.02
+    // The hull settles into a new line. A quick pivot rolls it onto the tail,
+    // so ends sweeping across the slope must not throw it into the air.
+    const pivot = 1 - 0.8 * smooth(1.5, 4.5, Math.abs(this.yawRate))
+    const target = bridge(nose, tail) * pivot
+    this.lift += clamp((target - this.lift) * 14, -0.75, 0.95) * step
+    const lift = this.lift
+    this.buried = nose < 0.65 ? Math.max(0, nose - lift) : 0
+    return middle + lift
+  }
   private pose() {
     const { ocean: o, x, z, age: t } = this
     if (this.phase === 'paddle' || this.duration === 0) this.board.float(o.surface(x, z, t))
-    else if (this.phase === 'complete') this.board.advance(o.surface(x, z, t), this.compression, step)
+    else if (this.phase === 'complete') this.board.advance(this.support(), this.compression, step)
     const riding = this.phase !== 'paddle'
     const entry = smooth(0, 0.56, this.duration)
     const target = riding
@@ -584,8 +654,9 @@ export class Simulation {
     this.yaw += angleDelta(target - this.yaw)
     const dx = Math.sin(this.yaw),
       dz = Math.cos(this.yaw)
+    const reach = 0.74 * this.length
     const along =
-      o.surface(x + dx * 0.74, z + dz * 0.74, t) - o.surface(x - dx * 0.74, z - dz * 0.74, t)
+      o.surface(x + dx * reach, z + dz * reach, t) - o.surface(x - dx * reach, z - dz * reach, t)
     const across =
       o.surface(x + dz * 0.26, z - dx * 0.26, t) - o.surface(x - dz * 0.26, z + dx * 0.26, t)
     const limit = o.big ? 0.91 : 0.59
@@ -603,7 +674,7 @@ export class Simulation {
     this.carve += (load * drive - this.carve) * step * 13
     const edge = this.carve * hand
     const pitch = clamp(
-      Math.atan(along / 1.48) - 0.068 * this.trim + 0.105 * this.rebound,
+      Math.atan(along / (2 * reach)) - 0.068 * this.trim + 0.105 * this.rebound,
       -limit,
       limit,
     )
@@ -653,6 +724,7 @@ export class Simulation {
     const bend =
       0.25 +
       0.5 * this.impact +
+      0.36 * smooth(0, 0.16, this.airTime) +
       0.34 * this.tuck +
       drive * (coil + (0.58 - 0.19 * this.tuck) * this.coil - extend)
     const response = bend > this.compression ? 17 : 12 + this.extension * 8

@@ -20,6 +20,7 @@ function trace(climb: number, turns: number, rail = 1, score = new Score()) {
       peel: 7,
       rebound: 0,
       cutbacks: 0,
+      airs: 0,
     })
   }
   return score
@@ -45,6 +46,7 @@ test('repeats earn less and a new kind of maneuver lifts the total', () => {
     peel: 7,
     rebound: 0,
     cutbacks: 1,
+    airs: 0,
   }
   score.update(cutback)
   const alone = new Score()

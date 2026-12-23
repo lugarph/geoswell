@@ -92,6 +92,7 @@ Hold **Space** or **Paddle** as the wave approaches. The board turns down the li
 | W/S, up/down or left stick vertical | Paddle forward or back, then accelerate or stall |
 | A/D, left/right or left stick horizontal | Steer while paddling, then turn toward the trough or lip |
 | S + D | Start a cutback ahead of the foam. Release to resume down the line |
+| D, then Space at the lip | Launch an air from an open lip. Let the board straighten to land it |
 | Space or lower gamepad face button | Paddle and take off in the catch window, then hold while climbing and release as you turn downhill |
 | Drag, wheel, pinch | Orbit and zoom |
 | WASD or two-finger drag in Explore | Fly along the coast |
