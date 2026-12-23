@@ -23,6 +23,11 @@ function sheet(n: number, steps: number) {
       [prevZ, prevY] = points[i - 1]
     arc.push(arc[i - 1] - Math.hypot(z - prevZ, y - prevY))
   }
+  // The underside is measured from the trough and the outside from the back
+  // of the wave, so each one meets flat water without a twist in the foam.
+  // They part at the torn edge of the lip.
+  const last = points.length - 1
+  const outside = arc[last] - points[last][0]
   const pos = [],
     rest = [],
     mist = [],
@@ -39,7 +44,7 @@ function sheet(n: number, steps: number) {
       pos.push(x, y, z)
       rest.push(b, a)
       mist.push(f)
-      distance.push(arc[j] - arc[rows.length + 7 * steps])
+      distance.push(arc[j] - (b < -0.21 ? outside : arc[rows.length + 7 * steps]))
       if (i > -n && j > 0) {
         const k = mist.length - 1,
           l = k - points.length
@@ -90,6 +95,9 @@ export class Water extends T.Group {
     impactAge: { value: -1 },
     resurface: { value: -10 },
     board: { value: new T.Vector3() },
+    // Length relative to a shortboard, then how much of it is on the water.
+    hull: { value: new T.Vector2(1, 1) },
+    session: { value: 0 },
     sky: { value: this.sky },
     detail: { value: this.detail },
     hour: { value: 15 },
@@ -115,7 +123,8 @@ export class Water extends T.Group {
         vertexShader:
           'varying vec3 v;void main(){v=position;gl_Position=projectionMatrix*viewMatrix*vec4(position+cameraPosition,1.);}',
         fragmentShader:
-          skyFn + 'varying vec3 v;void main(){gl_FragColor=vec4(atmosphere(normalize(v)),1.);}',
+          skyFn +
+          'varying vec3 v;void main(){gl_FragColor=vec4(shoulder(atmosphere(normalize(v))),1.);}',
       }),
     )
     dome.renderOrder = 10

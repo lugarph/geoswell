@@ -32,7 +32,7 @@ export class Game {
   rig = new Rig()
   abort = new AbortController()
   surfer: Surfer
-  wake = new Wake()
+  wake = new Wake(this.water.detail)
   impact = new Impact(this.water.detail)
   controls = new Controls()
   ocean: Ocean
@@ -193,6 +193,7 @@ export class Game {
     this.controls.reset()
     this.acc = 0
     this.wake.reset()
+    this.water.uniforms.session.value = Math.random() * 50
     const dusk = Math.max(0.44 * (1 - smooth(8, 11, c.hour)), smooth(13.8, 18.6, c.hour))
     this.sun.color.set(0xfff3df).lerp(new T.Color(0xffb582), dusk)
     this.scene.fog?.color.set(0xc7e1f2).lerp(new T.Color(0xffd8bc), dusk)
@@ -345,6 +346,7 @@ export class Game {
     this.water.uniforms.resurface.value = s.crash?.hold?.surfaceTime ?? -10
     this.water.uniforms.impactAge.value = s.crash?.sinceImpact ?? -1
     this.water.uniforms.board.value.copy(g.position)
+    this.water.uniforms.hull.value.set(s.length, play && !s.crash ? frame.contact : 1)
     const course = this.water.uniforms.course.value
     if (g.visible && this.wake.visible) course.set(Math.sin(g.rotation.y), Math.cos(g.rotation.y))
     else course.set(0, 0)

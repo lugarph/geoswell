@@ -9,12 +9,20 @@ export function makeSpray(uniforms: Record<string, T.IUniform>) {
   const shader =
     waveInputs +
     `
- uniform float pixels,wind,quality;
+ uniform float pixels,wind,quality,session;
  varying float alpha;
  varying vec2 cloud;
+ // Move each particle to a new spot every time it is thrown.
+ vec3 reroll(float n){return fract(position+n*vec3(.7548777,.5698403,.4385)+session*vec3(.37,.71,.13));}
+ float swell(float t){
+   float i=floor(t),f=fract(t);
+   vec2 v=fract(sin((vec2(i,i+1.)+floor(session*97.))*127.1)*43758.547);
+   return mix(v.x,v.y,f*f*(3.-2.*f));
+ }
  void main(){
  cloud=vec2(0.);
  float life,x;
+ vec3 seed3=position;
  // Sample relative to the distance traveled by the breaking point in
  // one fall. Keep the particle sources on the moving sheet at every size.
  float span=peel*sqrt(1.6*height/9.81);
@@ -27,34 +35,38 @@ export function makeSpray(uniforms: Record<string, T.IUniform>) {
    float duration=sqrt(height/9.81)*mix(.64,1.29,scatter);
    if(position.z>=.24 && position.z<.49)duration*=.37;
    life=fract(position.y+time/duration);
+   seed3=reroll(floor(position.y+time/duration));
    seconds=life*duration;
    born-=seconds;
-   float band=position.z<.24 ? mix(-1.48,.58,position.x) :
-     position.z<.49 ? mix(-.6,1.05,position.x) :
-     position.z<.66 ? mix(.11,1.19,position.x) :
-     position.z<.89 ? mix(.37,1.24,position.x) : mix(.78,2.6,position.x);
+   float band=position.z<.24 ? mix(-1.48,.58,seed3.x) :
+     position.z<.49 ? mix(-.6,1.05,seed3.x) :
+     position.z<.66 ? mix(.11,1.19,seed3.x) :
+     position.z<.83 ? mix(.37,1.24,seed3.x) : mix(.7,3.1,seed3.x);
    x=wavePocket(born)-hand*band*span;
  }else{
    float duration=sqrt(height/9.81)*mix(.5,1.34,scatter);
    if(position.z<.36)duration*=.57;
    life=fract(position.y+time/duration);
+   seed3=reroll(floor(position.y+time/duration));
    seconds=duration*life;
    born-=seconds;
-   float band=position.z<.36 ? mix(.12,.95,position.x) :
-     position.z<.64 ? mix(-.72,1.,position.x) : mix(.63,2.,position.x);
+   float band=position.z<.36 ? mix(.12,.95,seed3.x) :
+     position.z<.64 ? mix(-.72,1.,seed3.x) : mix(.63,2.,seed3.x);
    x=wavePocket(born)
       -hand*(band-.68)*max(5.6,span*breakShape.x);
  }
  float t=born+offset*spacing/speed;
  ${sectionGLSL}
- float noise=fract(sin(position.x*872.)*968.);
- float q=fract(position.y*235.);
- float drop=fract(position.z*376.);
+ // Gusts and heavier sections make some parts of the wave throw more.
+ float gust=.72+.56*swell(born*.83+x*.045);
+ float noise=fract(sin(seed3.x*872.)*968.);
+ float q=fract(seed3.y*235.);
+ float drop=fract(seed3.z*376.);
  float y,z,radius;
  alpha=1.-smoothstep(.25,1.,life);
  if(height>6.){
-   float f=fract(position.x*497.134);
-   float pulse=.84+.14*sin(x*.63-born*3.2)+.09*cos(x*1.84+born*2.3);
+   float f=fract(seed3.x*497.134);
+   float pulse=gust*(.84+.14*sin(x*.63-born*3.2)+.09*cos(x*1.84+born*2.3));
    float jets=.65+.35*sin(x*.93+born*2.2)*cos(x*.32-born*3.);
    float sprayScale=height*.081;
    float loft=4.*life*(1.-life);
@@ -89,6 +101,23 @@ export function makeSpray(uniforms: Record<string, T.IUniform>) {
      alpha=zone*smoothstep(.28,.72,plunge)*(1.-smoothstep(.94,1.29,plunge))*
          mix(.92,.27,billow)*pulse;
      cloud.y+=.25*jets;
+   }else if(position.z>.83){
+     // Mist tumbling over the whole broken wall, from the crest to the
+     // rolling front. It hides the solid edge of the sheet underneath.
+     float reachOut=mix(-.42,front+.3,seed3.y)+life*.24;
+     float bore=(reachOut-front)/.48;
+     y=h*.8*exp(-1.55*reachOut*reachOut)+width*foamHeight*exp(-bore*bore);
+     float puff=.35+.65*noise;
+     y+=width*(.012+.075*loft*puff*gust-.03*life);
+     z=crest+width*(reachOut+.05*(q-.5));
+     x+=width*.07*(f-.5)*life;
+     // Before it lands, the same mist streams down the outside of the lip.
+     float curtain=1.-smoothstep(.8,1.06,plunge);
+     y=mix(y,h*mix(.93,.785-fall,min(1.,seed3.y+.3*life)),curtain);
+     z=mix(z,crest+width*(-.21+1.05*roll+.05+.06*q),curtain);
+     radius=sprayScale*(.03+billow*(.95+1.5*noise+.9*life));
+     alpha=zone*smoothstep(.3,.62,plunge)*(1.-smoothstep(2.6,3.6,plunge))*mix(.8,.5,billow);
+     cloud.y+=.3*(noise-.35)+.2*loft;
    }else{
      // Impact fans upward, forward and along the shoulder. Lower, wider
      // boils continue outrunning the collapsing curtain on the flats.
@@ -108,10 +137,10 @@ export function makeSpray(uniforms: Record<string, T.IUniform>) {
    alpha*=smoothstep(0.,.09,life)*(1.-smoothstep(.46,1.,life));
    radius*=mix(1.42,1.,smoothstep(0.,2.,quality));
  }else{
-   float jet=fract(position.y*93.9);
+   float jet=fract(seed3.y*93.9);
    float fog=smoothstep(.58,.68,drop);
    float arc=4.*life*(1.-life);
-   float fan=.67+.33*sin(2.37*x+4.1*born);
+   float fan=gust*(.67+.33*sin(2.37*x+4.1*born));
    float energy=.35+.65*hollow+breakShape.z;
    cloud=vec2(q,.68+.32*noise);
    if(position.z<.36){

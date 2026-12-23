@@ -3,6 +3,13 @@ uniform sampler2D sky;
 uniform float sunsetBeach;
 uniform float hour;
 vec3 sunlight(){return normalize(mix(vec3(.7,max(.25,(19.-hour)*.17),-.54),vec3(.68,(18.4-hour)*.107,-.72),sunsetBeach));}
+// Roll bright light off gently so the sun and foam keep their color.
+vec3 shoulder(vec3 c){
+ float m=max(c.r,max(c.g,c.b));
+ if(m<.82)return c;
+ float k=.82+.18*(1.-exp((.82-m)/.18));
+ return mix(c*k/m,vec3(k),.34*smoothstep(1.,2.2,m));
+}
 float warmth(){return max(.44*(1.-smoothstep(8.,11.,hour)),smoothstep(13.8,18.6,hour));}
 vec3 haze(){return mix(vec3(.89,.957,.997),vec3(1.,.851,.737),warmth());}
 vec3 atmosphere(vec3 dir){
@@ -19,7 +26,8 @@ vec3 atmosphere(vec3 dir){
  // Warm low banks of cloud and soft glare as the lens turns into the light.
  s+=vec3(.16,.102,.048)*exp(-altitude*5.)*(.48+.52*sun);
  s+=vec3(.35,.28,.21)*pow(sun,14.);
- return sunsetBeach*warmth()*vec3(1.,.78,.41)*smoothstep(.99973,.99993,sun)+mix(s,dusk,warmth())+vec3(1.,.9,.68)*pow(sun,1050.);
+ vec3 glow=vec3(1.,.93,.76)*1.3*smoothstep(.99962,.99988,sun)+vec3(1.,.82,.55)*(.42*pow(sun,900.)+.2*pow(sun,120.));
+ return sunsetBeach*warmth()*vec3(1.,.78,.41)*smoothstep(.99973,.99993,sun)+mix(s,dusk,warmth())+glow;
 }
 `
 export const waveInputs = `
@@ -159,6 +167,14 @@ void main(){
  // Coarse rolling boils under a finer, wind-torn crest.
  float boil=sin(x*.7+time*2.6+section.x*13.)*cos(section.x*27.-time*4.5+x*.46)
             +.43*sin(x*2.4+section.x*58.+time*5.7);
+ // Rounded heaps with narrow creases roll down the broken wall.
+ float fallen=section.x*15.-time*2.6;
+ vec2 lump=vec2(sin(x*.93+.9*sin(fallen*.41)+time*.33)*cos(fallen*.62+.7*sin(x*.57)),
+                sin(x*2.03-time*.81+fallen*.31)*cos(fallen*1.43-x*.37));
+ lump*=lump;
+ float heaped=big*max(wash,.45*edge)*(1.3*lump.x+.7*lump.y-.45);
+ p.y+=width*.034*heaped;
+ z+=width*.03*heaped;
  p.y+=width*(bore*.17*boil+big*.016*edge*churn+.011*fringe*boil);
  z+=width*big*(.021*edge*boil+.018*wash*churn);
  float turbulence=sin(x*5.+time*3.+rest.x*9.)*.08+sin(x*14.7+time*4.+rest.x*19.)*.04+sin(x*31.-time*5.)*.024;
@@ -181,7 +197,7 @@ void main(){
    wave*=activeWave;
  }
  pos=vec3(x,p.y+wave,z);slope=mix(profileSlope.zw,profileSlope.xy,fold);
- local=vec3(x,mix(z,arc*h+crest,(1.-seam)*fold),p.y);
+ local=vec3(x,mix(z,arc*width+crest,(1.-seam)*fold),p.y);
  info=vec4(fold*(1.-seam),edge,froth,p.y/max(h,.1));
  #if defined(USE_SHADOWMAP) && NUM_DIR_LIGHT_SHADOWS > 0
    vDirectionalShadowCoord[0]=directionalShadowMatrix[0]*vec4(pos,1.);
@@ -203,8 +219,8 @@ uniform float reflectedLevel;
 
 uniform vec3 oceanDeep,oceanShoal,oceanLip,optics;
 uniform float coastType;
-uniform float height,time,chop,quality,beach;uniform vec3 board;
-uniform vec2 course;
+uniform float height,time,age,speed,chop,quality,beach;uniform vec3 board;
+uniform vec2 course,hull;
 uniform vec4 track[10];
 uniform float impactAge,resurface;
 varying float lipEdge;
@@ -240,6 +256,24 @@ vec3 westBeach(vec3 V,vec3 n,float shore,float crest,float dist){
   sea=mix(sea,vec3(.24,.98,.97),crest*.80);
   return sea;
 }
+// Round heaps divided by narrow creases, at three sizes.
+float solid(vec3 p){
+ vec3 i=floor(p),f=fract(p);
+ f=f*f*(3.-2.*f);
+ vec4 n=i.x+i.y*57.+i.z*113.+vec4(0.,57.,113.,170.);
+ vec4 l=fract(sin(mod(n,6283.)*1.137)*43758.547),r=fract(sin(mod(n+1.,6283.)*1.137)*43758.547);
+ vec4 m=mix(l,r,f.x);
+ vec2 k=mix(m.xz,m.yw,f.y);
+ return mix(k.x,k.y,f.z);
+}
+float heaps(vec3 p,float far){
+ // Turn each size so the lattice behind the noise never lines up.
+ const mat3 turn=mat3(.36,.48,-.8,-.8,.6,0.,.48,.64,.6);
+ float h=.4*abs(2.*solid(p*.47)-1.);
+ p=turn*p;h+=.32*abs(2.*solid(p*1.13+7.)-1.);
+ p=turn*p;h+=.25*mix(abs(2.*solid(p*2.6+3.)-1.),.45,far);
+ p=turn*p;return h+.2*mix(abs(2.*solid(p*6.1)-1.),.45,min(1.,far*1.7));
+}
 void main(){
  vec3 V=cameraPosition-pos;
  float dist=length(V);
@@ -250,6 +284,7 @@ void main(){
  float wall=smoothstep(.48,.96,info.x)*(1.-smoothstep(.09,.61,info.y));
  n.yz=mix(n.yz,sn*length(n.yz),.95*wall);
  n.x*=1.-.64*wall;
+ float level=n.y;
  // Advect detail up the wall, then stretch it into streams over the lip.
  float face=info.x*smoothstep(.02,.43,info.w);
  vec2 uv=vec2(pos.x,local.y);
@@ -280,6 +315,8 @@ void main(){
  depth=mix(depth,sand,beach);
  float shallow=1.-smoothstep(1.,8.,depth);
  float crest=smoothstep(-.02,.92,info.w)*mix(.49,1.,smoothstep(.2,.83,info.x));
+ // Only a thin, upright crest lets light through. Flat water on top is deep.
+ crest*=1.-.62*smoothstep(.55,.94,level)*(1.-info.y);
  float light=clamp(dot(n,sun)*.35+.62,0.,1.);
  if(coastType>.5)crest*=1.-.88*smoothstep(148.,276.,abs(pos.x));
  float shore=128.;
@@ -336,13 +373,15 @@ void main(){
  sea*=1.-inside*.55;
  // Project the reflected scene onto the local water plane. Fade it out
  // on steep faces where a flat mirror would paint objects up the barrel.
- if(quality>=2. && n.y>.42){
+ if(quality>=2. && level>.42){
    vec4 clip=reflectedView*vec4(pos.x,reflectedLevel,pos.z,1.);
    vec2 projected=clip.xy/max(.01,clip.w)*.5+.5;
-   vec2 mirrorUV=projected+perturb*.115+n.xz*.019;
+   // Water beside the board is smooth. Ripples break the image up farther out.
+   float ruffle=smoothstep(.6,5.,length(pos.xz-board.xz));
+   vec2 mirrorUV=projected+(perturb*.115+n.xz*.019)*mix(.3,1.,ruffle);
    vec2 margin=min(mirrorUV,1.-mirrorUV);
    vec4 reflected=texture2D(reflection,mirrorUV);
-   float visibility=reflected.a*step(.01,clip.w)*smoothstep(.42,.88,n.y)*smoothstep(0.,.03,min(margin.x,margin.y));
+   float visibility=reflected.a*step(.01,clip.w)*smoothstep(.42,.88,level)*smoothstep(0.,.03,min(margin.x,margin.y));
    refl=mix(refl,pow(reflected.rgb,vec3(.4545)),visibility);
    fresnel=mix(fresnel,max(.32,fresnel),visibility);
  }
@@ -381,6 +420,14 @@ void main(){
  float wakeWidth=.125+.165*max(aft,0.);
  float trail=smoothstep(.37,.95,aft)*(1.-smoothstep(1.1,4.6,aft))*(1.-smoothstep(.3,1.35,abs(pos.y-board.y)));
  foam+=trail*(1.-smoothstep(wakeWidth*.46,wakeWidth*1.3,lateral))*smoothstep(.35,.67,c.b*.51+lace*.56);
+ // Water piles up along the rails and tears away past the widest point.
+ if(dot(course,course)>.5){
+   float along=aft/hull.x;
+   float edge=length(vec2(along,lateral/.262))+.24*(c.b-.5)+.12*(lace-.5);
+   float line=smoothstep(.8,.97,edge)*(1.-smoothstep(1.04,1.24+.42*smoothstep(-.4,.9,along),edge));
+   float pile=line*(.4+.6*smoothstep(-.75,.35,along))*hull.y*(1.-smoothstep(.2,.6,abs(pos.y-board.y)));
+   foam+=pile*(.42+.85*smoothstep(.36,.62,.6*c.b+.4*lace));
+ }
  // Advect the tail path with the moving water. The foam stays on the
  // folded surface as the board turns away from its old line.
  if(height>6. && dot(course,course)>.5 && dot(displacement,displacement)<1024.){
@@ -414,6 +461,7 @@ void main(){
    foam+=min(1.,spray*.63+froth)*smoothstep(.25,.7,lace*.62+turbulence*.67)*(1.-smoothstep(.43,1.5,impactAge));
  }
  vec3 bubbles=mix(vec3(.29,.51,.56),vec3(1.06,1.09,1.09),.34*light+.49*turbulence+.36*lace);
+ float cap=0.;
  if(height>6.) {
    float plume=clamp(.91*info.y+info.z,0.,1.);
    vec2 churnUV=vec2(pos.x*.047, pos.y*.064+pos.z*.038+time*.19);
@@ -427,7 +475,22 @@ void main(){
    float aeration=billow*.72+ribbon*.28+.13*(flecks.a-.45);
    foam=max(foam,smoothstep(.21,.91,plume)*(.55+.49*smoothstep(.28,.62,billow)));
    vec3 whitecap=mix(vec3(.38,.52,.62),vec3(1.,1.,.99),smoothstep(.22,.82,aeration+.17*light));
-   bubbles=mix(bubbles,whitecap,plume*.91);
+   // Light the foam as tumbling heaps. Sample them in space, because flat
+   // coordinates stretch into rock strata on a wall this tall.
+   if(plume>.03){
+     vec3 q=(pos-vec3(0.,0.,age*speed))*vec3(.92,1.,.8)*(18./(9.+.5*height));
+     q.y+=time*(1.5+.07*height);
+     q+=.7*sin(q.yzx*.37+time*vec3(.5,.7,.4));
+     float far=smoothstep(30.,130.,dist);
+     float heap=heaps(q,far);
+     float lit=heaps(q+vec3(.24,.42,.3),far);
+     float relief=clamp(.5+(heap-lit)*.95+(heap-.46)*.7+.5*(billow-.45),0.,1.);
+     vec3 heaped=mix(vec3(.60,.71,.79),vec3(1.03,1.035,1.03),smoothstep(.1,1.,relief));
+     whitecap=mix(whitecap,heaped,.74);
+     cap=smoothstep(.2,.8,plume);
+     foam=mix(foam,max(foam,.9+.2*heap),smoothstep(.3,.75,plume));
+   }
+   bubbles=mix(bubbles,whitecap,plume*.95);
  }else{
    // Water cascades vertically down the lip, then fans across the trough.
    vec2 stream=vec2(pos.x+.32*pos.z,pos.y-.57*pos.z+time*(1.3+.42*height));
@@ -445,15 +508,19 @@ void main(){
  color*=1.-.41*exp(-2.9*dot((pos-board)*vec3(.72,1.,1.65),(pos-board)*vec3(.72,1.,1.65)));
  float shade=(1.-getShadowMask())*(1.-smoothstep(4.,10.,dist)*smoothstep(.16,.56,1.-n.y));
  color*=mix(vec3(1.),vec3(.61,.72,.8),shade);
- color*=mix(vec3(1.),vec3(1.,.73,.68),warmth()*.65);
+ // Foam scatters light from the whole sky, so it takes less of the dusk tint.
+ color*=mix(vec3(1.),vec3(1.,.73,.68),warmth()*(.65-.36*cap));
   // Fine glints in the moving capillary ripples. Keep the horizon
  // continuous with the sky even where the far mesh ends.
  float sparkle=pow(clamp(dot(r,normalize(vec3(sun.x,.28,sun.z))),0.,1.),90.);
  color+=vec3(1.,.91,.79)*sparkle*(.08+.92*smoothstep(.59,.78,c.a))*(1.-info.x);
  color=mix(color,haze(),1.-exp(-dist*.00124));
  color+=vec3(.028,.044,.052)*face;
- float coverage=1.-smoothstep(.38,1.,lipEdge*(1.+.58*(.5-c.b)+.56*(.5-streaks)));
- if(coverage<.05)discard;
- gl_FragColor=vec4(color,coverage);
+ // Cut a clean, torn edge one pixel wide. A soft ramp shows up as a dot
+ // pattern because coverage only has a few levels.
+ float torn=.69-lipEdge*(1.+.58*(.5-c.b)+.56*(.5-streaks));
+ float coverage=clamp(torn/max(fwidth(torn),.0001)+.5,0.,1.);
+ if(coverage<.02)discard;
+ gl_FragColor=vec4(shoulder(color),coverage);
 }
 `
