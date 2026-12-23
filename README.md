@@ -20,7 +20,7 @@ Try the [Nazaré flyover with an 18 m face](https://geoswell-demo.vercel.app/?sp
 
 In **Free Surf**, **Largest set** selects an 18-second swell with a [23.1 m face at Mavericks](https://geoswell-demo.vercel.app/?spot=mavericks&mode=Free+Surf&height=23.1&period=18) or a [30 m face at Nazaré](https://geoswell-demo.vercel.app/?spot=nazare&mode=Free+Surf&height=30&period=18). The game uses the [reported Mavericks measurement](https://www.surfer.com/news/alo-slebir-mavericks-official-wave-measurement) and rounds up a [preliminary 29.15 m Nazaré estimate](https://www.nazarequalifica.pt/index.php/en/noticias/praia-do-norte-em-destaque-em-quatro-trofeus-nos-premios-big-wave-challenge-2026). These settings are illustrative. The lip pitches forward and falls into the trough, sending a foam front across the face.
 
-Every wipeout shows the surfer and board separating before impact. Smaller waves send you through a short underwater roll before you resurface. A clean finish takes you past the camera with a wave on beginner breaks, a double arm pump on intermediate breaks, or an arms-wide glide out of a barrel on advanced and expert breaks. Both sequences leave your score and retry position at the end of the scored ride.
+Every wipeout shows the surfer and board separating before impact. No two are the same. The cause of the fall sets its style, then the spin, splash, hold-down and camera vary. A leash keeps the board nearby, though it sometimes snaps, mostly in big surf. Smaller waves send you through a short underwater roll before you resurface. A clean finish takes you past the camera with a wave on beginner breaks, a double arm pump on intermediate breaks, or an arms-wide glide out of a barrel on advanced and expert breaks. Both sequences leave your score and retry position at the end of the scored ride.
 
 Sharks appear only at Esperance. Each wipeout there has a one-in-four chance of a brief underwater sighting. This visual effect has no impact on the score or retry position.
 
@@ -96,9 +96,13 @@ Hold **Space** or **Paddle** as the wave approaches. The board turns down the li
 | Space or lower gamepad face button | Paddle and take off in the catch window, then hold while climbing and release as you turn downhill |
 | Drag, wheel, pinch | Orbit and zoom |
 | WASD or two-finger drag in Explore | Fly along the coast |
-| C, R, H, Escape | Cycle cameras, restart, hide interface, pause or resume |
+| C, R, H, M, Escape | Cycle cameras, restart, hide interface, mute, pause or resume |
 
 Touch uses the left thumb pad and right action button. Landscape provides the widest view. The default **Chase** camera looks forward from the tail and moves closer inside a barrel. **Board** puts the camera near the rider. **Follow** looks back into the tube.
+
+## Sound
+
+The browser generates all sound as you ride, so there are no audio files to load. The breaking wave grows with the swell and moves with the camera. The board hisses with speed, turns throw audible spray, a barrel closes in around you and a wipeout goes muffled until you surface. Sound starts after your first tap or key press and stops when the game is paused or in the background. Use the speaker button during a ride, **M**, or **Sound** in Settings to turn it off. The choice is remembered.
 
 ## Sessions
 

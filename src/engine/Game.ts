@@ -1,3 +1,5 @@
+import { sound } from '../audio/Sound'
+import { Ears, shoreline } from '../audio/listen'
 import { Reflection } from '../rendering/Reflection'
 import { CoastMaterials } from '../terrain/Materials'
 import { coasts } from '../locations/coasts'
@@ -35,6 +37,8 @@ export class Game {
   wake = new Wake(this.water.detail)
   impact = new Impact(this.water.detail)
   controls = new Controls()
+  private ears = new Ears()
+  private side = new T.Vector3()
   ocean: Ocean
   sim: Simulation
   spot: Spot
@@ -191,6 +195,7 @@ export class Game {
     if (screen !== 'play' && !this.demo) this.ocean.anchor = 0
     if (!keepCamera) this.rig.reset()
     this.controls.reset()
+    this.ears = new Ears()
     this.acc = 0
     this.wake.reset()
     this.water.uniforms.session.value = Math.random() * 50
@@ -374,6 +379,23 @@ export class Game {
       .multiplyScalar(coast ? extent * 0.22 : 1)
       .add(this.sun.target.position)
   }
+  private listen(dt: number) {
+    const { ocean: o, sim: s } = this
+    const cam = this.rig.cam.position
+    if (this.screen !== 'play' && !this.demo) {
+      const distance = Math.hypot(cam.y, cam.z, Math.max(0, Math.abs(cam.x) - 60))
+      sound.update(shoreline(o.c.height, o.c.wind, distance), [], 0, dt)
+      return
+    }
+    const { mix, bursts } = this.ears.hear(s)
+    // The wave breaks behind the board, on the side it is peeling from.
+    const { x, z } = this.surfer.position
+    this.side.setFromMatrixColumn(this.rig.cam.matrixWorld, 0)
+    const dx = x - o.spot.hand * 7 - cam.x,
+      dz = z - 2 - cam.z
+    const pan = (dx * this.side.x + dz * this.side.z) / Math.max(4, Math.hypot(dx, dz))
+    sound.update(mix, bursts, pan, dt)
+  }
   private render() {
     const crash = this.sim.crash
     if (this.sharkPass && crash?.showingShark) {
@@ -416,6 +438,7 @@ export class Game {
     this.prev = now
     if (this.paused || this.demo?.paused || this.demo?.finished) {
       this.tuner.pause()
+      sound.hush()
       return
     }
     if (this.demo) {
@@ -438,6 +461,7 @@ export class Game {
     this.time += dt
     this.draw(dt)
     this.render()
+    this.listen(dt)
     const refresh = this.screen === 'play' && this.sim.pump.visible ? 2 : 5
     if (++this.frames % refresh === 0 || this.demo?.finished) this.onUpdate()
     const level = this.tuner.frame(now, this.level, this.screen !== 'play' || this.sim.phase !== 'ride')
@@ -456,6 +480,7 @@ export class Game {
   }
   dispose() {
     this.abort.abort()
+    sound.hush()
     this.renderer.setAnimationLoop(null)
     this.surfer.body.traverse((obj) => {
       if (obj instanceof T.SkinnedMesh) obj.skeleton.dispose()

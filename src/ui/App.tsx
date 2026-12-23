@@ -37,10 +37,13 @@ import {
   Play,
   EyeOff,
   Keyboard,
+  Volume2,
+  VolumeX,
 } from 'lucide-react'
 import { BarrelCue, DropCue, PumpTiming, SurfControls } from './SurfControls'
 import { HowToPlay } from './HowToPlay'
 import { Game, type Screen } from '../engine/Game'
+import { sound } from '../audio/Sound'
 import { type Spot, type Conditions } from '../locations/cloud9'
 import {
   bounds,
@@ -204,6 +207,10 @@ export function App({ spot, onMap }: { spot: Spot; onMap: () => void }) {
     }
     history.replaceState(history.state, '', url)
   }
+  function mute(on = !sound.on) {
+    sound.toggle(on)
+    refresh((i) => i + 1)
+  }
   function toggleDemo() {
     const d = ref.current?.demo
     if (!d || d.finished) return
@@ -313,6 +320,10 @@ export function App({ spot, onMap }: { spot: Spot; onMap: () => void }) {
       if (e.repeat) return
       if (e.code === 'KeyR' && play) go('play')
       if (e.code === 'KeyH') show((v) => !v)
+      if (e.code === 'KeyM') {
+        mute()
+        message(sound.on ? 'Sound on' : 'Sound off')
+      }
       if (e.code === 'KeyC' && play) camera(views[(views.indexOf(view) + 1) % 3])
       if (e.code === 'Space' && !play) go('play')
     }
@@ -451,7 +462,8 @@ export function App({ spot, onMap }: { spot: Spot; onMap: () => void }) {
                 ))}
               </nav>
             )}
-            <div className="tools">
+            <div className={play ? 'tools' : 'tools menu'}>
+              {icon(sound.on ? 'Mute' : 'Unmute', sound.on ? <Volume2 /> : <VolumeX />, () => mute())}
               {play ? (
                 <>
                   {icon('Switch camera', <Camera />, () => {
@@ -691,6 +703,12 @@ export function App({ spot, onMap }: { spot: Spot; onMap: () => void }) {
                     game?.quality(quality.indexOf(s) - 1)
                   }}
                 />
+                <h4>Sound</h4>
+                <Toggle
+                  items={['On', 'Off']}
+                  value={sound.on ? 'On' : 'Off'}
+                  onChange={(v) => mute(v === 'On')}
+                />
                 <h4>Surf camera</h4>
                 <Toggle items={views} value={view} onChange={camera} />
                 <button className="line" onClick={() => open(7)}>
@@ -904,10 +922,12 @@ export function App({ spot, onMap }: { spot: Spot; onMap: () => void }) {
                   'S + D   ·   Cut back on the shoulder',
                   'D + Space   ·   Climb and compress',
                   'A   ·   Release Space and drive down on green',
+                  'D, then Space at the lip   ·   Launch an air',
                   'Drag   ·   Rotate the camera',
                   'C   ·   Switch camera',
                   'R   ·   Restart',
                   'H   ·   Toggle interface',
+                  'M   ·   Mute or unmute',
                   'Esc   ·   Pause or resume',
                 ].map((s) => (
                   <div key={s} className="line">

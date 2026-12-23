@@ -973,3 +973,9 @@ aside {
     font-size: 12px;
   }
 }
+/* The menu header is full on a phone. Sound is also in Settings. */
+@media (max-width: 440px) {
+  .tools.menu .icon:first-child {
+    display: none;
+  }
+}
