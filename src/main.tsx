@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
+import { Analytics } from '@vercel/analytics/react'
 import '@fontsource-variable/inter'
 import '@fontsource-variable/manrope'
 import './ui/style.css'
@@ -8,6 +9,8 @@ import { spotFor, type Spot } from './locations/cloud9'
 import { SpotMap } from './ui/SpotMap'
 
 const GameApp = lazy(async () => ({ default: (await import('./ui/App')).App }))
+// Count real visits only, not local runs or automated tests.
+const counted = import.meta.env.PROD && location.hostname !== 'localhost' && !navigator.webdriver
 function route() {
   const params = new URLSearchParams(location.search)
   const map = !params.has('spot') && params.get('tutorial') !== '1'
@@ -37,12 +40,21 @@ function GeoSwell() {
     )
     setRoute(route())
   }
-  return map ? (
+  // Breaks differ only by query, so report each one as its own page.
+  const lesson = new URLSearchParams(location.search).get('tutorial') === '1'
+  const page = map ? '/' : lesson ? '/lesson' : '/surf/' + spot.id
+  const screen = map ? (
     <SpotMap initial={spot} enter={navigate} />
   ) : (
     <Suspense fallback={<div className="loading-spot">Loading {spot.name}…</div>}>
       <GameApp key={spot.id} spot={spot} onMap={() => navigate(spot, 'map')} />
     </Suspense>
+  )
+  return (
+    <>
+      {screen}
+      {counted && <Analytics route={page} path={page} />}
+    </>
   )
 }
 createRoot(document.querySelector('#root')!).render(<GeoSwell />)

@@ -158,10 +158,10 @@ The browser app requires no Python installation. Regeneration of the checked-in 
 
 Direct links include [Cloud 9](https://geoswell.vercel.app/?spot=cloud9), [Seminyak](https://geoswell.vercel.app/?spot=seminyak) and [the Bali lesson](https://geoswell.vercel.app/?spot=seminyak&tutorial=1).
 
-The [live site](https://geoswell.vercel.app/) serves the static production build. To publish a tested update to the same project using the signed-in Vercel CLI, run the following from the project root.
+Every push to `main` on GitHub deploys to the [live site](https://geoswell.vercel.app/). Vercel runs the tests and the build in [vercel.json](vercel.json) first, and a failure leaves the current version live. Other branches get a private preview address. After a deploy, check the live lesson with:
 
 ```sh
-npm run build
-vercel deploy dist --project geoswell-demo --prod --yes
 BASE_URL=https://geoswell.vercel.app npm run test:demo
 ```
+
+Vercel Web Analytics counts visits without cookies. Each break is reported as its own page, such as `/surf/bondi`, with the map as `/` and the tutorial as `/lesson`. Local runs and automated tests are not counted.
