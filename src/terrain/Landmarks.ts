@@ -1,6 +1,8 @@
 import * as T from 'three'
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js'
 
+import village from './unstad.json'
+
 type Field = (x: number, z: number) => number
 const wood = 0x925938,
   dark = 0x53372a,
@@ -9,6 +11,22 @@ const wood = 0x925938,
   red = 0xcb3526
 const hues = [0xe75b30, 0xe33364, 0x22babc, 0xffca31, 0x8d47a3, 0x70ac46, 0x2862b5]
 const v = T.Vector3
+// Beside the road from Unstad's beach up through the village.
+export const streetLamps = [
+  [150, 288],
+  [215, 322],
+  [262, 372],
+  [330, 412],
+  [395, 445],
+  [452, 470],
+  [505, 392],
+  [548, 330],
+  [588, 238],
+  [604, 120],
+  [455, 560],
+  [458, 640],
+  [462, 730],
+]
 // Batch the static scenery. Each location supplies only its own shoreline objects.
 export function landmarks(
   id: string,
@@ -20,6 +38,8 @@ export function landmarks(
 ) {
   const rocks: T.BufferGeometry[] = []
   const pieces: T.BufferGeometry[] = []
+  // Windows and lamps that shine by themselves after dark.
+  const lamps: T.BufferGeometry[] = []
   const tint = () => hues[Math.floor(random() * hues.length)]
   function add(shape: T.BufferGeometry, x: number, y: number, z: number, color: number) {
     const g = shape.index ? shape.toNonIndexed() : shape
@@ -76,8 +96,17 @@ export function landmarks(
   ) {
     add(new T.SphereGeometry(1, 14, 9).scale(w, h, d).rotateY(yaw), x, y, z, color)
   }
-  function rock(x: number, y: number, z: number, w: number, h: number, d: number, color: number) {
-    const g = new T.IcosahedronGeometry(1, 5)
+  function rock(
+    x: number,
+    y: number,
+    z: number,
+    w: number,
+    h: number,
+    d: number,
+    color: number,
+    detail = 5,
+  ) {
+    const g = new T.IcosahedronGeometry(1, detail)
     const p = g.attributes.position
     for (let i = 0; i < p.count; i++) {
       const a = p.getX(i),
@@ -701,7 +730,119 @@ export function landmarks(
     }
     for (let x = -617; x < -245; x += 23) cabana(x, shore(x, 109) + 42, 9, 0x816d56, 0xc8a46d)
   }
+  if (id === 'unstad') {
+    const paint = [0x9c2f22, 0x9c2f22, 0x8a2a20, 0xd9d4c4, 0xd9d4c4, 0xb98a35, 0x4d6a78, 0xe5e2da]
+    const lit = (x: number, y: number, z: number, w: number, h: number, d: number, yaw: number) => {
+      box(x, y, z, w, h, d, random() < 0.8 ? 0xffbe62 : 0xffe0ac, yaw)
+      lamps.push(pieces.pop()!)
+    }
+    // The mapped houses, with their real footprints and directions.
+    for (const [x, z, long, wide, yaw] of village) {
+      if (coast(x, z) < 134) continue
+      const barn = long > 25,
+        y = ground(x, z),
+        h = barn ? 5 : wide > 6 ? 4.6 : 2.8,
+        color = barn ? 0x9c2f22 : paint[Math.floor(random() * paint.length)],
+        rise = wide * 0.42
+      const c = Math.cos(yaw),
+        s = Math.sin(yaw)
+      const at = (a: number, b: number) => [x + a * c + b * s, z - a * s + b * c]
+      box(x, y - 0.4, z, long, 1.6, wide, 0x6d6a66, yaw)
+      box(x, y + 0.4 + h / 2, z, long, h, wide, color, yaw)
+      // A gabled end wall under a roof thick with snow.
+      const gable = (w: number, l: number, up: number) =>
+        new T.ExtrudeGeometry(
+          new T.Shape([new T.Vector2(-w / 2, 0), new T.Vector2(w / 2, 0), new T.Vector2(0, up)]),
+          { depth: l, bevelEnabled: false },
+        )
+          .translate(0, 0, -l / 2)
+          .rotateY(Math.PI / 2 + yaw)
+      add(gable(wide, long, rise), x, y + h + 0.4, z, color)
+      add(gable(wide + 1.1, long - 0.5, rise + 0.42), x, y + h + 0.42, z, 0xe6eef6)
+      if (!barn && wide > 6) {
+        const [a, b] = at(long * 0.18, 0)
+        box(a, y + h + rise + 0.5, b, 0.8, 1.9, 0.8, 0x6b4a40, yaw)
+      }
+      const floors = h > 4 && !barn ? 2 : 1
+      for (const side of [-1, 1])
+        for (let f = 0; f < floors; f++)
+          for (let k = -long / 2 + 1.5; k < long / 2 - 0.8; k += barn ? 6 : 2.6) {
+            const [a, b] = at(k, side * (wide / 2 + 0.03))
+            const wy = y + 1.75 + f * 2.25
+            box(a, wy, b, 1.35, 1.35, 0.1, white, yaw)
+            if (random() < (barn ? 0.25 : 0.62)) lit(a, wy, b, 1.05, 1.05, 0.16, yaw)
+            else box(a, wy, b, 1.05, 1.05, 0.16, 0x18262e, yaw)
+          }
+    }
+    // Lamps along the road from the beach up through the village.
+    for (const [x, z] of streetLamps) {
+      if (coast(x, z) < 140) continue
+      const y = ground(x, z)
+      box(x, y + 3, z, 0.14, 6.4, 0.14, 0x3c4347)
+      box(x + 0.5, y + 6.1, z, 1.1, 0.1, 0.12, 0x3c4347)
+      oval(x + 0.95, y + 5.98, z, 0.62, 0.36, 0.5, 0xffd08c)
+      lamps.push(pieces.pop()!)
+    }
+    // Wooden racks where the winter cod is hung to dry.
+    for (const [x, z] of [
+      [40, 292],
+      [66, 306],
+      [-120, 268],
+    ]) {
+      const y = ground(x, z)
+      for (let i = 0; i < 6; i++) {
+        const a = x + i * 3.6
+        beam(a, y - 0.4, z - 3.4, a, y + 5.4, z + 0.3, 0.08, 0x7b6a58)
+        beam(a, y - 0.4, z + 3.4, a, y + 5.4, z - 0.3, 0.08, 0x7b6a58)
+      }
+      for (const [u, k] of [
+        [2, 2.15],
+        [3.6, 1.12],
+        [5.1, 0.1],
+      ])
+        for (const side of [-1, 1]) {
+          beam(x - 0.6, y + u, z + side * k, x + 18.6, y + u, z + side * k, 0.06, 0x7b6a58)
+          for (let i = 0; i < 34; i++)
+            box(x + i * 0.54, y + u - 0.45, z + side * k, 0.2, 0.8, 0.1, 0xb7ab93, random())
+        }
+    }
+    // Rounded boulders along the point, thinning out at the sandy corner.
+    for (let i = 0; i < 170; i++) {
+      const x = -560 + random() * 700,
+        z = shore(x, -120) + random() * 26 - 9,
+        r = 0.9 + random() ** 3 * 5.2
+      if (z < 900)
+        rock(
+          x,
+          0.1 + r * 0.1,
+          z,
+          r,
+          r * (0.5 + random() * 0.3),
+          r * 0.9,
+          random() < 0.5 ? 0x4c4f52 : 0x65625e,
+          r < 3 ? 2 : 4,
+        )
+    }
+    for (let i = 0; i < 80; i++) {
+      const z = -420 + random() * 640
+      let x = 420
+      while (x < 1000 && coast(x, z) < 128) x += 2
+      const r = 1 + random() ** 3 * 6
+      rock(
+        x + random() * 22 - 6,
+        0.2,
+        z,
+        r,
+        r * 0.6,
+        r * 0.9,
+        random() < 0.5 ? 0x4c4f52 : 0x65625e,
+        r < 3 ? 2 : 4,
+      )
+    }
+  }
   const group = new T.Group()
+  if (lamps.length)
+    group.add(new T.Mesh(mergeGeometries(lamps), new T.MeshBasicMaterial({ vertexColors: true })))
   if (pieces.length) group.add(new T.Mesh(mergeGeometries(pieces), walls))
   if (rocks.length) group.add(new T.Mesh(mergeGeometries(rocks), stone))
   return group

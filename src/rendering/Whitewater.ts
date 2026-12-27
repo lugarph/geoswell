@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { ambient } from './daylight'
 import { trackPixels } from './pointSize'
 import { smooth } from '../ocean/wave'
 import type { HoldDown } from '../engine/Wipeout'
@@ -7,6 +8,7 @@ import type { HoldDown } from '../engine/Wipeout'
 // of each camera ray so it recedes during the dive and rolls with the lens.
 const ceiling = `
 uniform sampler2D detail;
+uniform vec3 ambient;
 uniform float clock,depth,force,seed;
 varying vec3 ray;
 void main(){
@@ -30,7 +32,7 @@ void main(){
   vec4 drift=texture2D(detail,curl*.43+travel*.71);
   float boil=texture2D(detail,curl*.78+drift.rg*.22-clock*.18).b;
   color+=vec3(.24,.48,.53)*force*smoothstep(.39,.73,.53*boil+.47*drift.a);
-  gl_FragColor=vec4(color,1.);
+  gl_FragColor=vec4(color*ambient,1.);
 }`
 
 // Annular plumes turn over with the body. Faster bubbles separate from the
@@ -63,6 +65,7 @@ void main(){
 }`
 const bubbles = `
 uniform sampler2D detail;
+uniform vec3 ambient;
 varying float opacity,mist,grain;
 void main(){
   vec2 uv=gl_PointCoord-.5;
@@ -70,11 +73,11 @@ void main(){
   if(mist>.5){
     float lace=texture2D(detail,uv*.49+grain).b;
     float cloud=1.-smoothstep(.04,.49,r+.49*(.5-lace));
-    gl_FragColor=vec4(.67,.88,.92,opacity*cloud*lace);
+    gl_FragColor=vec4(vec3(.67,.88,.92)*ambient,opacity*cloud*lace);
   }else{
     float edge=smoothstep(.23,.4,r);
     float glint=1.-smoothstep(.015,.165,length(uv-vec2(-.17,-.24)));
-    gl_FragColor=vec4(.67+glint,.94,1.,opacity*(.17+edge+glint)*(1.-smoothstep(.38,.5,r)));
+    gl_FragColor=vec4(vec3(.67+glint,.94,1.)*ambient,opacity*(.17+edge+glint)*(1.-smoothstep(.38,.5,r)));
   }
 }`
 
@@ -86,7 +89,10 @@ export class Whitewater extends T.Group {
   constructor(detail: T.Texture) {
     super()
     this.visible = false
+    // Darker water after dark.
+    this.fog.color.multiply(new T.Color(...ambient.value.toArray()))
     const uniforms = (this.uniforms = {
+      ambient,
       detail: { value: detail },
       clock: { value: 0 },
       depth: { value: 0 },
@@ -143,13 +149,14 @@ export class Whitewater extends T.Group {
         fragmentShader: `
         varying vec2 film;
         uniform sampler2D detail;
+uniform vec3 ambient;
         uniform float veil,clock;
         void main(){
           vec2 uv=film*.61+vec2(clock*.15,-clock*.61);
           vec4 a=texture2D(detail,uv);
           float foam=.54*a.b+.46*texture2D(detail,uv*2.36+a.rg*.12+clock*.29).a;
           float opacity=smoothstep(.13,.9,veil+.78*(foam-.46));
-          gl_FragColor=vec4(mix(vec3(.25,.56,.61),vec3(.94,1.,1.),foam),opacity);
+          gl_FragColor=vec4(mix(vec3(.25,.56,.61),vec3(.94,1.,1.),foam)*ambient,opacity);
         }`,
       }),
     )

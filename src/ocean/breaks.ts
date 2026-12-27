@@ -17,6 +17,7 @@ export const breaks: Record<string, BreakShape> = {
   uluwatu: { closeout: 0.235, span: 1.98, reach: 0.06, thickness: 0.036, variation: 0.19 },
   guiuan: { closeout: 0.257, span: 1.34, reach: 0.025, thickness: 0.041, variation: 0.11 },
   esperance: { closeout: 0.27, span: 1.5, reach: 0.055, thickness: 0.065, variation: 0.17 },
+  unstad: { span: 1.62, reach: 0.02, thickness: 0.03, variation: 0.14 },
   bondi: { span: 1.14, reach: 0, thickness: 0.02, variation: 0.21 },
   seminyak: { span: 1.72, reach: 0, thickness: 0, variation: 0.15 },
   sanjuan: { span: 1.35, reach: 0, thickness: 0.012, variation: 0.17 },

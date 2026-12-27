@@ -35,6 +35,14 @@ export function Flag({ code }: { code: string }) {
         ))}
       </svg>
     )
+  if (code === 'NO')
+    return (
+      <svg viewBox="0 0 30 19" width="25" aria-label="Norway" className="flag">
+        <path fill="#d32939" d="M0 0h30v19H0z" />
+        <path stroke="white" strokeWidth="5" d="M10.5 0v19M0 9.5h30" />
+        <path stroke="#0a2a66" strokeWidth="2.5" d="M10.5 0v19M0 9.5h30" />
+      </svg>
+    )
   if (code === 'PT')
     return (
       <svg viewBox="0 0 30 19" width="25" aria-label="Portugal" className="flag">

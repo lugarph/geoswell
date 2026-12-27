@@ -1,5 +1,6 @@
 import * as T from 'three'
 import type { Surfer } from '../surfer/Surfer'
+import { ambient } from './daylight'
 import { trackPixels } from './pointSize'
 
 // Sample the moving tail for both spray and foam. Water keeps its launch direction
@@ -66,13 +67,14 @@ void main(){
 const streak = `
 varying float a,slender;
 varying vec2 along;
+uniform vec3 ambient;
 void main(){
   vec2 q=vec2(gl_PointCoord.x-.5,.5-gl_PointCoord.y);
   // Taper toward the trailing end.
   float u=dot(q,along);
   float r=slender*.5*(.72+.56*u);
   float d=length(vec2(max(0.,abs(u)-.5+r),dot(q,vec2(-along.y,along.x))))/r;
-  gl_FragColor=vec4(.88,.97,1.,a*(1.-smoothstep(0.,1.,d))*(.72+.56*u));
+  gl_FragColor=vec4(vec3(.88,.97,1.)*ambient,a*(1.-smoothstep(0.,1.,d))*(.72+.56*u));
 }`
 
 // A thin fan of water peeling off the loaded rail. Drops break from its edge.
@@ -112,6 +114,7 @@ function sheet(uniforms: Record<string, T.IUniform>, detail: T.Texture) {
       }`,
       fragmentShader: `
       uniform sampler2D detail;
+      uniform vec3 ambient;
       varying vec3 film;
       varying float strength;
       void main(){
@@ -121,7 +124,7 @@ function sheet(uniforms: Record<string, T.IUniform>, detail: T.Texture) {
         float thin=.2+.62*film.y+.55*film.x;
         float a=smoothstep(thin-.24,thin+.3,.32+grain*.86);
         a*=smoothstep(0.,.07,film.x)*(1.-smoothstep(.5,1.,film.x))*(1.-smoothstep(.72,1.,film.y));
-        gl_FragColor=vec4(mix(vec3(.62,.83,.87),vec3(1.),grain),a*strength*.72);
+        gl_FragColor=vec4(mix(vec3(.62,.83,.87),vec3(1.),grain)*ambient,a*strength*.72);
       }`,
     }),
   )
@@ -135,6 +138,7 @@ export class Wake extends T.Group {
   private last = -1
   private tail = new T.Vector3()
   private uniforms = {
+    ambient,
     clock: { value: 0 },
     rate: { value: 60 },
     size: { value: 700 },

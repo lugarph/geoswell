@@ -30,6 +30,7 @@ breaks = {
     "longbeach": (10.606, 119.322, 284),
     "mavericks": (37.4914, -122.5007, 250),
     "nazare": (39.607, -9.0883, 283),
+    "unstad": (68.2688, 13.5714, 325),
 }
 
 
@@ -115,7 +116,8 @@ def bake(name):
             dem[mask] = map_coordinates(
                 h, [(v[mask] - j) * 256, (u[mask] - i) * 256], order=1, mode="nearest"
             )
-    scale = 6 if name == "teahupoo" else 1
+    # Tall mountains need more than 255 m in one byte. Island.ts has the same scale.
+    scale = {"teahupoo": 6, "unstad": 4}.get(name, 1)
     Image.fromarray(np.clip(dem / scale, 0, 255).astype("uint8")).save(
         "public/" + name + "-land.png"
     )

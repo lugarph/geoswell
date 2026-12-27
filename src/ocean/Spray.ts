@@ -187,6 +187,7 @@ export function makeSpray(uniforms: Record<string, T.IUniform>) {
     vertexShader: shader,
     fragmentShader: `
  uniform sampler2D detail;
+ uniform vec3 ambient;
  varying float alpha;
  varying vec2 cloud;
  void main(){
@@ -199,8 +200,8 @@ export function makeSpray(uniforms: Record<string, T.IUniform>) {
    float rim=length((uv-.5)*vec2(1.28,1.))+1.06*(.44-density);
    a=1.-smoothstep(.06,.49,rim);
    vec3 tint=mix(vec3(.35,.49,.61),vec3(1.,1.,.99),clamp(cloud.y+1.34*(density-.46)-.43*uv.y,0.,1.));
-   gl_FragColor=vec4(tint,a*alpha*smoothstep(.23,.66,density));
- }else gl_FragColor=vec4(.83+f*.31,.939+f*.14,.97+f*.096,a*alpha*(.27+.82*f));
+   gl_FragColor=vec4(tint*ambient,a*alpha*smoothstep(.23,.66,density));
+ }else gl_FragColor=vec4(vec3(.83+f*.31,.939+f*.14,.97+f*.096)*ambient,a*alpha*(.27+.82*f));
  }`,
     transparent: true,
     depthWrite: false,

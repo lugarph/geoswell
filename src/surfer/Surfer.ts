@@ -476,7 +476,7 @@ export class Surfer extends T.Group {
   // How the riding pose differed from the loose body when the fall began.
   private falling?: { crash: Wipeout; gap: { p: T.Vector3; q: T.Quaternion }[] }
   readonly ready: Promise<void>
-  constructor(signal: AbortSignal, difficulty: Spot['difficulty']) {
+  constructor(signal: AbortSignal, difficulty: Spot['difficulty'], cold = false) {
     super()
     this.add(this.body, this.deck, this.cord.mesh)
     this.ready = new GLTFLoader().loadAsync('/rider.glb').then(({ scene }) => {
@@ -494,6 +494,7 @@ export class Surfer extends T.Group {
         return
       }
       for (const part of parts) {
+        part.material.userData.cold = cold
         looks[part.material.name](part.material)
         part.castShadow = part.receiveShadow = true
         part.frustumCulled = false

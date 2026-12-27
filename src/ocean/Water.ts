@@ -2,7 +2,7 @@ import { coasts } from '../locations/coasts'
 import { shoreField } from '../terrain/Australia'
 import { makeSpray } from './Spray'
 import * as T from 'three'
-import { daylight } from '../rendering/daylight'
+import { ambient, daylight } from '../rendering/daylight'
 import { profile, Ocean } from './wave'
 import { vertex, fragment, skyFn } from './shaders'
 import { column, meshFocus } from './columns'
@@ -69,7 +69,7 @@ export class Water extends T.Group {
     this.manager.onError = (url) => reject(new Error('Missing ocean texture ' + url))
   })
   private loader = new T.TextureLoader(this.manager)
-  sky = this.loader.load('/sky.webp')
+  sky?: T.Texture
   detail = this.loader.load('/water.png')
   field?: T.DataTexture
   coastline?: T.Texture
@@ -107,7 +107,9 @@ export class Water extends T.Group {
     // Length relative to a shortboard, then how much of it is on the water.
     hull: { value: new T.Vector2(1, 1) },
     session: { value: 0 },
-    sky: { value: this.sky },
+    sky: { value: this.detail },
+    night: { value: 0 },
+    ambient,
     detail: { value: this.detail },
     sunHeight: { value: 0.4 },
     golden: { value: 0.3 },
@@ -119,7 +121,7 @@ export class Water extends T.Group {
   private columns = 1
   constructor() {
     super()
-    this.sky.wrapS = this.detail.wrapS = this.detail.wrapT = T.RepeatWrapping
+    this.detail.wrapS = this.detail.wrapT = T.RepeatWrapping
     this.detail.anisotropy = 4
     for (const key of 'hand beach time anchor age pixels wind speed height peel drift chop power seed spacing'.split(
       ' ',
@@ -135,7 +137,28 @@ export class Water extends T.Group {
           'varying vec3 v;void main(){v=position;gl_Position=projectionMatrix*viewMatrix*vec4(position+cameraPosition,1.);}',
         fragmentShader:
           skyFn +
-          'varying vec3 v;void main(){gl_FragColor=vec4(shoulder(atmosphere(normalize(v))),1.);}',
+          `uniform float time;
+varying vec3 v;
+// One star in a few of the small cells the view passes through.
+vec3 stars(vec3 d){
+ vec3 p=d*170.,cell=floor(p);
+ vec4 h=fract(sin(vec4(dot(cell,vec3(127.1,311.7,74.7)),dot(cell,vec3(269.5,183.3,246.1)),
+  dot(cell,vec3(113.5,271.9,124.6)),dot(cell,vec3(419.2,371.9,68.2))))*43758.5453);
+ float big=step(.995,h.x)*.75+step(.962,h.x)*.5;
+ float point=1.-smoothstep(.02,.20+.16*h.y,length(p-cell-.3-.4*h.yzw));
+ float twinkle=.82+.18*sin(time*(2.+5.*h.w)+h.z*40.);
+ return mix(vec3(.72,.84,1.),vec3(1.,.90,.76),h.w)*big*point*twinkle*smoothstep(.02,.3,d.y);
+}
+void main(){
+ vec3 d=normalize(v),c=atmosphere(d);
+ if(night>.5){
+  c+=stars(d)*(1.-smoothstep(.08,.55,c.g));
+  float disc=dot(d,sunlight());
+  vec2 mottle=d.xy*90.;
+  c=mix(c,vec3(.97,.98,.94)*(.90+.10*sin(mottle.x)*sin(mottle.y+1.)),smoothstep(.99985,.99990,disc));
+ }
+ gl_FragColor=vec4(shoulder(c),1.);
+}`,
       }),
     )
     dome.renderOrder = 10
@@ -198,6 +221,14 @@ export class Water extends T.Group {
       // The coast distance raster is north-to-south in the local +z direction.
       const map = this.loader.load('/' + o.spot.terrain + 'coast.png')
       map.flipY = false
+      this.uniforms.night.value = o.spot.night ? 1 : 0
+      ambient.value.set(1, 1, 1)
+      if (o.spot.night) ambient.value.set(0.46, 0.63, 0.66)
+      else {
+        this.sky = this.loader.load('/sky.webp')
+        this.sky.wrapS = T.RepeatWrapping
+        this.uniforms.sky.value = this.sky
+      }
       this.uniforms.sunsetBeach.value = o.spot.id === 'seminyak' ? 1 : 0
       const water = coasts[o.spot.id].water
       if (water) {
@@ -223,7 +254,7 @@ export class Water extends T.Group {
     this.spray.geometry.setDrawRange(0, counts[this.uniforms.quality.value])
     const { span, reach, thickness, variation } = o.shape
     this.uniforms.breakShape.value.set(span, reach, thickness, variation)
-    const sun = daylight(o.c.hour)
+    const sun = daylight(o.c.hour, o.spot.night)
     const values = {
       closeoutDistance: o.closeoutDistance,
       peak: o.spot.peak,

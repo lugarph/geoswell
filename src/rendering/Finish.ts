@@ -17,15 +17,16 @@ export class Finish {
   private gather = this.pass(
     `
     uniform vec2 texel;
+    uniform float bright;
     void main(){
       vec3 sum=vec3(0.);
       for(int i=0;i<4;i++)for(int j=0;j<4;j++){
         vec3 c=texture2D(map,at+(vec2(i,j)-1.5)*texel).rgb;
-        sum+=c*smoothstep(.62,1.,dot(c,vec3(.3,.55,.15)));
+        sum+=c*smoothstep(bright,bright+.38,dot(c,vec3(.3,.55,.15)));
       }
       gl_FragColor=vec4(sum/16.,1.);
     }`,
-    { texel: { value: new T.Vector2() } },
+    { texel: { value: new T.Vector2() }, bright: { value: 0.62 } },
   )
   private blur = this.pass(
     `
@@ -100,7 +101,10 @@ export class Finish {
     renderer.setRenderTarget(to)
     renderer.render(this.scene, this.camera)
   }
-  apply(renderer: T.WebGLRenderer, look: { warmth: number; under: boolean; glow: boolean }) {
+  apply(
+    renderer: T.WebGLRenderer,
+    look: { warmth: number; under: boolean; glow: boolean; night: boolean },
+  ) {
     const { width, height } = renderer.getDrawingBufferSize(this.size)
     if (this.picture.image.width !== width || this.picture.image.height !== height) {
       this.picture.dispose()
@@ -116,6 +120,8 @@ export class Finish {
     renderer.copyFramebufferToTexture(this.picture)
     const [a, b] = this.glow
     if (look.glow) {
+      // After dark even the northern lights are dim enough to need the help.
+      this.gather.uniforms.bright.value = look.night && !look.under ? 0.3 : 0.62
       const texel = this.blur.uniforms.texel.value
       this.draw(renderer, this.gather, this.picture, a)
       texel.set(1 / a.width, 0)

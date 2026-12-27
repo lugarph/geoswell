@@ -90,8 +90,8 @@ export function layoutPins<T extends { x: number; y: number; visible: boolean }>
   const minY = google ? 63 : focused || w >= 725 ? 72 : 24
   const maxY = h - (google ? 53 : 58)
   const clamp = (n: number, a: number, b: number) => Math.max(a, Math.min(b, n))
-  // Portugal shares the west column on the flat world map.
-  const split = w / 2 + (google ? 0.04 * 256 * 2 ** mapZoom(size) * mapScale(size) : 0)
+  // Portugal and Norway share the west column on the flat world map.
+  const split = w / 2 + (google ? 0.05 * 256 * 2 ** mapZoom(size) * mapScale(size) : 0)
   return [false, true].flatMap((right) => {
     const group = visible.filter((p) => (right ? p.x >= split : p.x < split)).sort((a, b) => a.y - b.y)
     const gap = Math.min(w < 725 ? 42 : 48, (maxY - minY) / Math.max(group.length - 1, 1))

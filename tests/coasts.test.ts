@@ -26,9 +26,9 @@ test('each coast offers a distinct viewpoint within the exploration bounds', () 
     assert.equal(!!water, code !== 'AU', id)
   }
 })
-test('the thirteen water palettes have distinct depth and crest colors', () => {
+test('the fourteen water palettes have distinct depth and crest colors', () => {
   const palettes = Object.values(coasts).flatMap((c) => (c.water ? [c.water] : []))
   for (const k of ['deep', 'shoal', 'lip'] as const)
-    assert.equal(new Set(palettes.map((p) => p[k])).size, 13)
+    assert.equal(new Set(palettes.map((p) => p[k])).size, 14)
   for (const p of palettes) for (const v of [p.clarity, p.reef, p.surf]) assert.ok(v >= 0 && v <= 1)
 })

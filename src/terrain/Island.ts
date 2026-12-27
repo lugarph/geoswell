@@ -3,11 +3,12 @@ import { coasts } from '../locations/coasts'
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import type { Spot } from '../locations/cloud9'
-import { landmarks } from './Landmarks'
+import { landmarks, streetLamps } from './Landmarks'
+import village from './unstad.json'
 import pier from './pier.json'
 import { coastalFeatures, bondiLevel, sandstone } from './Australia'
 import { clamp, smooth } from '../ocean/wave'
-async function raster(path: string, scale: number) {
+async function raster(path: string, scale: number, soften = false) {
   const image = new Image()
   image.src = path
   await image.decode()
@@ -16,7 +17,15 @@ async function raster(path: string, scale: number) {
   canvas.width = canvas.height = s
   const ctx = canvas.getContext('2d')!
   ctx.drawImage(image, 0, 0)
-  const data = ctx.getImageData(0, 0, s, s).data
+  const data = new Float32Array(ctx.getImageData(0, 0, s, s).data)
+  // Average neighbors on tall, coarsely stored slopes, or the squares show.
+  if (soften)
+    for (const step of [4, s * 4])
+      for (let round = 0; round < 2; round++) {
+        const from = data.slice()
+        for (let k = step; k < data.length - step; k += 4)
+          data[k] = (from[k - step] + 2 * from[k] + from[k + step]) / 4
+      }
   return (x: number, z: number) => {
     const i = clamp(x / scale + s / 2, 0, s - 2),
       j = clamp(z / scale + s / 2, 0, s - 2)
@@ -35,6 +44,21 @@ let state = 8447
 function rand() {
   state = (state * 16807) % 2147483647
   return state / 2147483647
+}
+// Smooth random patches with no repeating pattern, from 0 to 1.
+function patches(x: number, z: number) {
+  const i = Math.floor(x),
+    j = Math.floor(z),
+    u = smooth(0, 1, x - i),
+    v = smooth(0, 1, z - j)
+  const at = (a: number, b: number) => {
+    const s = Math.sin(a * 127.1 + b * 311.7) * 43758.5453
+    return s - Math.floor(s)
+  }
+  return (
+    (at(i, j) * (1 - u) + at(i + 1, j) * u) * (1 - v) +
+    (at(i, j + 1) * (1 - u) + at(i + 1, j + 1) * u) * v
+  )
 }
 function palm() {
   const pos = [],
@@ -227,8 +251,8 @@ function beachfront(
 export async function island(spot: Spot, materials: CoastMaterials, field?: T.DataTexture) {
   const [coast, dem, groundMaterial, stone, walls, canopy] = await Promise.all([
     raster('/' + spot.terrain + 'coast.png', 2),
-    raster('/' + spot.terrain + 'land.png', spot.id === 'teahupoo' ? 20 : 40),
-    materials.surface('terrain'),
+    raster('/' + spot.terrain + 'land.png', spot.id === 'teahupoo' ? 20 : 40, spot.id === 'unstad'),
+    materials.surface('terrain', spot.id === 'unstad'),
     materials.surface('cliff'),
     materials.surface(spot.id === 'cloud9' ? 'wood' : 'plaster'),
     new T.TextureLoader().loadAsync('/canopy.webp'),
@@ -240,7 +264,10 @@ export async function island(spot: Spot, materials: CoastMaterials, field?: T.Da
   const cliffs = spot.id === 'uluwatu',
     pillar = spot.id === 'mavericks',
     north = spot.id === 'nazare',
-    tahiti = spot.id === 'teahupoo'
+    tahiti = spot.id === 'teahupoo',
+    snowy = spot.id === 'unstad'
+  // Tall mountains are stored in steps of several metres.
+  const relief = tahiti ? 6 : snowy ? 4 : 1
   const bluff = (x: number, z: number) =>
     north ? (1 - smooth(-170, -70, x)) * (1 - smooth(420, 650, z)) : 0
   const bondi = spot.id === 'bondi'
@@ -256,13 +283,21 @@ export async function island(spot: Spot, materials: CoastMaterials, field?: T.Da
   function elevation(x: number, z: number) {
     const d = coast(x, z) - 128
     const noise = Math.sin(x * 0.3 + z * 0.13) * 0.62 + Math.cos(z * 0.23) * 0.36
-    const height = dem(x, z) * (tahiti ? 6 : 1)
+    const height = dem(x, z) * relief
     if (pillar && d > 0 && x > 270 && x < 840 && z < 696) {
       const plateau = smooth(280, 390, x) * (1 - smooth(679, 835, x)) * (1 - smooth(474, 643, z))
       return 0.25 + smooth(3, 47, d) * (plateau * 32 + 1.7 + noise * 1.36)
     }
     if (north && d > 0 && x < -156 && z < 470) return 0.3 + smooth(0, 15, d) * (34 + noise * 2.3)
     if (spot.id === 'guiuan' && d > 0 && d < 100) return 0.24 + d * 0.048
+    if (snowy && d > 0) {
+      const bank = 0.25 + Math.min(d * 0.085, 2.6)
+      return (
+        bank +
+        smooth(16, 95, d) *
+          (Math.max(0, height - 2) + 1.7 * (patches(x / 41 + z / 67, z / 37 - x / 71) - 0.5))
+      )
+    }
     const near =
       d < 0
         ? Math.max(-5, d * 0.16)
@@ -278,6 +313,16 @@ export async function island(spot: Spot, materials: CoastMaterials, field?: T.Da
               : 0.26 + Math.min(d * 0.095, 2.3) + smooth(13, 80, d) * (height * 0.66 + noise * 2)
     return T.MathUtils.lerp(near, height * (tahiti ? 1 : 1.32) - 3, smooth(900, 1490, Math.hypot(x, z)))
   }
+  const glow = new T.Color(),
+    crag = new T.Color(0x565d63),
+    shingle = new T.Color(0x8f8b84),
+    cobble = new T.Color(0x4d4f50)
+  const lights = snowy
+    ? [
+        ...village.map(([x, z, long]) => [x, z, 9 + long * 0.6]),
+        ...streetLamps.map(([x, z]) => [x, z, 17]),
+      ]
+    : []
   function ground(radius: number, n: number, skip: number) {
     const g = new T.PlaneGeometry(radius * 2, radius * 2, n, n).rotateX(-Math.PI / 2)
     const p = g.attributes.position,
@@ -331,15 +376,34 @@ export async function island(spot: Spot, materials: CoastMaterials, field?: T.Da
               (0.95 + 0.14 * Math.sin(x * 0.13 + z * 0.29) * Math.cos(z * 0.3)),
           )
       }
-      if (skip && y > 22) {
+      if (snowy) {
+        // Snow lies on everything but the shore stones and the steepest rock.
+        const d = coast(x, z) - 128,
+          e = skip ? 45 : 32
+        const steep =
+          (Math.hypot(dem(x + e, z) - dem(x - e, z), dem(x, z + e) - dem(x, z - e)) * relief) / (2 * e)
+        const patchy =
+          0.5 * patches(x / 47 + z / 130, z / 61) +
+          0.3 * patches(x / 17, z / 19) +
+          0.2 * patches(x / 7, z / 7) -
+          0.5
+        c.set(0xd9e4f2)
+          .lerp(crag, smooth(0.7, 1.05, steep + 1.1 * patchy))
+          .lerp(x > 60 && x < 520 ? shingle : cobble, 1 - smooth(15, 34, d + 22 * patchy))
+          .multiplyScalar(0.9 + rand() * 0.14)
+        // Warm light from the windows and street lamps on the snow around them.
+        if (!skip && x > 60 && x < 700 && z > 60 && z < 1100)
+          for (const [a, b, reach] of lights) {
+            const r = Math.hypot(x - a, z - b) / reach
+            if (r < 1) c.add(glow.setRGB(2.6, 0.72, 0.1).multiplyScalar((1 - r) ** 2))
+          }
+      } else if (skip && y > 22) {
         // Curvature at two scales darkens ravines and exposes steep rock.
         const grade =
-          (Math.hypot(dem(x + 40, z) - dem(x - 40, z), dem(x, z + 40) - dem(x, z - 40)) *
-            (tahiti ? 6 : 1)) /
-          80
+          (Math.hypot(dem(x + 40, z) - dem(x - 40, z), dem(x, z + 40) - dem(x, z - 40)) * relief) / 80
         const hollow =
           (dem(x + 120, z) + dem(x - 120, z) + dem(x, z + 120) + dem(x, z - 120) - 4 * dem(x, z)) *
-          (tahiti ? 6 : 1)
+          relief
         c.lerp(new T.Color(0x555b50), smooth(0.56, 1.27, grade)).multiplyScalar(
           clamp(0.88 - hollow * 0.005, 0.37, 1.4),
         )
@@ -358,7 +422,7 @@ export async function island(spot: Spot, materials: CoastMaterials, field?: T.Da
     ground(10500, 272, 5880)
   } else ground(10500, 334, 1200)
   const palmCount =
-      spot.code === 'AU' || north || pillar
+      spot.code === 'AU' || north || pillar || snowy
         ? 0
         : spot.id === 'guiuan'
           ? 62
@@ -371,7 +435,7 @@ export async function island(spot: Spot, materials: CoastMaterials, field?: T.Da
                 : beach
                   ? 740
                   : 1100,
-    trees = 6200
+    trees = snowy ? 0 : 6200
   const crowns = new T.InstancedMesh(
     palm(),
     new T.MeshLambertMaterial({ side: T.DoubleSide }),

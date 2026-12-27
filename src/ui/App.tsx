@@ -743,34 +743,36 @@ export function App({ spot, onMap }: { spot: Spot; onMap: () => void }) {
                     <Waves /> Largest set <small>{heightRange(spot)[1]} m · 18 s</small>
                   </button>
                 )}
-                {fields.map(([k, name, unit, step]) => (
-                  <label className="range" key={k}>
-                    {name}
-                    <output>
-                      {k === 'hour'
-                        ? String(Math.floor(draft.hour)).padStart(2, '0') +
-                          ':' +
-                          String(Math.round((draft.hour % 1) * 60)).padStart(2, '0')
-                        : draft[k] + unit}
-                    </output>
-                    <input
-                      type="range"
-                      step={step}
-                      min={k === 'height' ? heightRange(spot)[0] : bounds[k][0]}
-                      max={
-                        k === 'height'
-                          ? heightRange(spot)[1]
-                          : k === 'wind'
-                            ? 50
-                            : k === 'hour'
-                              ? 18.75
-                              : bounds[k][1]
-                      }
-                      value={draft[k]}
-                      onChange={(e) => edit({ ...draft, [k]: +e.target.value })}
-                    />
-                  </label>
-                ))}
+                {fields
+                  .filter(([k]) => k !== 'hour' || !spot.night)
+                  .map(([k, name, unit, step]) => (
+                    <label className="range" key={k}>
+                      {name}
+                      <output>
+                        {k === 'hour'
+                          ? String(Math.floor(draft.hour)).padStart(2, '0') +
+                            ':' +
+                            String(Math.round((draft.hour % 1) * 60)).padStart(2, '0')
+                          : draft[k] + unit}
+                      </output>
+                      <input
+                        type="range"
+                        step={step}
+                        min={k === 'height' ? heightRange(spot)[0] : bounds[k][0]}
+                        max={
+                          k === 'height'
+                            ? heightRange(spot)[1]
+                            : k === 'wind'
+                              ? 50
+                              : k === 'hour'
+                                ? 18.75
+                                : bounds[k][1]
+                        }
+                        value={draft[k]}
+                        onChange={(e) => edit({ ...draft, [k]: +e.target.value })}
+                      />
+                    </label>
+                  ))}
                 <div className="row">
                   <button onClick={() => edit(defaults)}>Reset</button>
                   <button className="primary pill" onClick={() => choose('Free Surf', draft)}>

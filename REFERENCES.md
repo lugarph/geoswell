@@ -67,6 +67,9 @@ To regenerate, save these [OSM map API](https://wiki.openstreetmap.org/wiki/API_
 | longbeach | 119.22,10.515,119.34,10.65 | [Long Beach, San Vicente](https://tieza.gov.ph/flagship-tez-project-2/san-vicente-palawan/) in the Alimanguan section |
 | bondi | 151.268,-33.905,151.288,-33.885 | [Bondi Beach](https://www.surfline.com/surf-report/bondi-beach/5842041f4e65fad6a7708bf8/spot-guide) in Sydney |
 | esperance | 121.847,-33.91,121.902,-33.865 | [West Beach](https://www.visitesperance.com/west-beach) near Esperance |
+| unstad | 13.52,68.25,13.63,68.29 | [Unstad](https://www.surf-forecast.com/breaks/Unstad) in Lofoten, a [left-hander](https://nordnorge.com/en/aktivitet/surf-the-waves-in-unstad-lofoten/) |
+
+The house positions, sizes and directions in [unstad.json](src/terrain/unstad.json) come from the same extract and are also © OpenStreetMap contributors under ODbL 1.0. Colors, windows, lamps, fish racks and boulders are invented. The aurora in [NightSky.ts](src/rendering/NightSky.ts) is an original procedural effect, not a forecast.
 
 ## Australian viewpoints
 
@@ -76,7 +79,7 @@ The [Esperance Visitor Centre’s West Beach guide](https://www.visitesperance.c
 
 ## Coastal views and photo references
 
-The 13 additional viewpoints use [original 3D models](src/terrain/Landmarks.ts) and [local camera and color settings](src/locations/coasts.ts). Photo and video previews guided the appearance. Google satellite views at each break helped check the shape of bays, reefs, channels and settlement patterns. Seminyak and Pipeline had some cloud cover. The terrain grids come from the OpenStreetMap and Mapzen sources above. No satellite tiles, reference photos or third-party footage are included in the game.
+The 14 additional viewpoints use [original 3D models](src/terrain/Landmarks.ts) and [local camera and color settings](src/locations/coasts.ts). Photo and video previews guided the appearance. Google satellite views at each break helped check the shape of bays, reefs, channels and settlement patterns. Seminyak and Pipeline had some cloud cover. The terrain grids come from the OpenStreetMap and Mapzen sources above. No satellite tiles, reference photos or third-party footage are included in the game.
 
 Each scene depicts a representative view. Water palettes, reef shapes, individual buildings, boats, towers, light and vegetation are modeled estimates. The imagery spans multiple years. These scenes do not establish present-day conditions or locations for navigation.
 

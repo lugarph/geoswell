@@ -2,13 +2,13 @@
 
 **Surf anywhere in the world. Right now.**
 
-The [globe](https://geoswell.vercel.app/) covers 15 breaks. Select the **Philippines 6** pin to [zoom into the Philippines](https://geoswell.vercel.app/?map=cloud9&country=PH), then choose one of the six individual pins. **All spots** restores the world. **Countries** and search can open any country, including [Australia](https://geoswell.vercel.app/?map=bondi&country=AU). Drag to rotate, pinch or scroll to zoom, and use the crosshair to restore the overview. Click a pin or its label to see the location and conditions. Search by spot, island or country with the search field or Cmd/Ctrl + K.
+The [globe](https://geoswell.vercel.app/) covers 16 breaks. Select the **Philippines 6** pin to [zoom into the Philippines](https://geoswell.vercel.app/?map=cloud9&country=PH), then choose one of the six individual pins. **All spots** restores the world. **Countries** and search can open any country, including [Australia](https://geoswell.vercel.app/?map=bondi&country=AU). Drag to rotate, pinch or scroll to zoom, and use the crosshair to restore the overview. Click a pin or its label to see the location and conditions. Search by spot, island or country with the search field or Cmd/Ctrl + K.
 
 ![GeoSwell globe](docs/globe.jpg)
 
 ![Philippines with all six pins](docs/philippines.jpg)
 
-Switch to [Google Maps](https://geoswell.vercel.app/?view=google) for a world satellite overview with all 15 individual pins. Use **Zoom to** for the interactive local satellite map and **All spots** to get back to the overview. On small screens, **Spots** opens the discovery list.
+Switch to [Google Maps](https://geoswell.vercel.app/?view=google) for a world satellite overview with all 16 individual pins. Use **Zoom to** for the interactive local satellite map and **All spots** to get back to the overview. On small screens, **Spots** opens the discovery list.
 
 Choose **Enter Cloud 9** for a fast reef break or **Enter Seminyak** for a slower beach break in Bali. Use the map icon or the location name to switch coasts. Drag to look around. Select **Surf now** for the default takeoff, or **Explore** to pick a position inside the dashed boundary.
 
@@ -23,6 +23,8 @@ In **Free Surf**, **Largest set** selects an 18-second swell with a [23.1 m face
 Every wipeout is simulated, not animated. The surfer is a jointed body with weight, buoyancy and muscles, the board is a loose rigid plank, and a real leash ties them together. What ended the ride decides the first push. After that the falling lip, the rolling foam and the current under the wave do the rest, so no two falls are the same. Bigger waves hold you deeper and for longer, can pull you under twice, and sometimes snap the leash. The water around the surfer reacts too, with wakes, rings and foam wherever the board or body touches it.
 
 A clean finish takes you past the camera with a wave on beginner breaks, a double arm pump on intermediate breaks, or an arms-wide glide out of a barrel on advanced and expert breaks. Both sequences leave your score and retry position at the end of the scored ride.
+
+[Unstad](https://geoswell.vercel.app/?spot=unstad) is always surfed after dark, lit by the moon and the northern lights, so **Time of day** is hidden there. The swell and wind are still live.
 
 Sharks appear only at Esperance. Each wipeout there has a one-in-four chance of a brief underwater sighting. This visual effect has no impact on the score or retry position.
 
@@ -49,12 +51,13 @@ Each link opens the location directly. On the map, select its pin or name, then 
 | [Long Beach](https://geoswell.vercel.app/?spot=longbeach) | Alimanguan, San Vicente | Long, forgiving right |
 | [Bondi Beach](https://geoswell.vercel.app/?spot=bondi) | Sydney, New South Wales | Short right on an urban beach |
 | [Esperance](https://geoswell.vercel.app/?spot=esperance) | West Beach, Western Australia | Fast, hollow left |
+| [Unstad](https://geoswell.vercel.app/?spot=unstad) | Lofoten, Norway | Long left at night, under the northern lights |
 
 **How to play** uses a standard practice barrel at every coast so you can finish all six actions. **Surf now** returns to the local wave settings.
 
 ## Coastal viewpoints
 
-[Browse all 15 in-game views](docs/coasts.md). Choose **Explore**, then the camera button named for that location. Drag to orbit or pinch to zoom. Choose **Lineup** to return to the takeoff or **Surf now** to ride. Add `&view=coast` to a direct spot URL to open its viewpoint. [Photo references and satellite links](REFERENCES.md#coastal-views-and-photo-references) document the visual sources.
+[Browse all 16 in-game views](docs/coasts.md). Choose **Explore**, then the camera button named for that location. Drag to orbit or pinch to zoom. Choose **Lineup** to return to the takeoff or **Surf now** to ride. Add `&view=coast` to a direct spot URL to open its viewpoint. [Photo references and satellite links](REFERENCES.md#coastal-views-and-photo-references) document the visual sources.
 
 [![Twelve coastal views from GeoSwell](docs/coastal-views.jpg)](docs/coasts.md)
 

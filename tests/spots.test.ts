@@ -46,7 +46,7 @@ test('Seminyak supports an assisted ride and the full interactive lesson', () =>
 })
 
 test('each destination has unique terrain, a shareable setup and a playable line', () => {
-  assert.equal(new Set(spots.map((s) => s.terrain)).size, 15)
+  assert.equal(new Set(spots.map((s) => s.terrain)).size, 16)
   for (const breakSpot of spots) {
     const { id, conditions, hand, difficulty } = breakSpot
     assert.equal(spotFor(id), breakSpot)

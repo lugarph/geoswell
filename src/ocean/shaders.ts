@@ -1,7 +1,8 @@
 export const skyFn = `
 uniform sampler2D sky;
 uniform float sunsetBeach;
-uniform float sunHeight,golden;
+uniform float sunHeight,golden,night;
+uniform vec3 ambient;
 vec3 sunlight(){return normalize(mix(vec3(.7,sunHeight,-.54),vec3(.68,sunHeight*.82,-.72),sunsetBeach));}
 // Roll bright light off gently so the sun and foam keep their color.
 vec3 shoulder(vec3 c){
@@ -13,6 +14,7 @@ vec3 shoulder(vec3 c){
 float warmth(){return golden;}
 // The air glows gold toward the sun and stays blue on the far side.
 vec3 haze(vec3 dir){
+ if(night>.5)return textureLod(sky,vec2(atan(dir.z,dir.x)*.159155+.495,.05),4.).rgb;
  vec2 to=normalize(dir.xz+vec2(1e-5,0.)),sun=normalize(sunlight().xz);
  float toward=pow(.5+.5*dot(to,sun),6.);
  return mix(mix(vec3(.85,.945,1.),vec3(.80,.86,.94),warmth()),
@@ -24,6 +26,7 @@ vec3 atmosphere(vec3 dir){
  vec2 du=dFdx(uv),dv=dFdy(uv);
  du.x-=round(du.x);dv.x-=round(dv.x);
  vec3 s=textureGrad(sky,uv,du,dv).rgb;
+ if(night>.5)return s;
  s=mix(s,vec3(.34,.73,.97),.35*(1.-smoothstep(.49,.9,s.r)));
  s=mix(haze(dir),s,smoothstep(-.03,.30,altitude));
  float sun=clamp(dot(dir,sunlight()),0.,1.);
@@ -338,7 +341,7 @@ void main(){
  float fresnel=.042+.91*pow(1.-facing,4.1);
  vec3 sun=sunlight();
  float spec=clamp(dot(r,sun),0.,1.);
- vec3 refl=quality>.5?atmosphere(vec3(r.x,abs(r.y),r.z)):mix(vec3(.74,.88,.95),vec3(.2,.48,.67),abs(r.y));
+ vec3 refl=quality>.5||night>.5?atmosphere(vec3(r.x,abs(r.y),r.z)):mix(vec3(.74,.88,.95),vec3(.2,.48,.67),abs(r.y));
  refl*=mix(vec3(.15,.34,.45),vec3(.93,1.,1.),smoothstep(-.43,.25,r.y));
  vec2 reefUV=(pos.xz+refract(-V,n,.751).xz*4.)*.006;
  float reef=texture2D(detail,reefUV).b*.63+texture2D(detail,reefUV*3.82).b*.37;
@@ -422,7 +425,9 @@ void main(){
    refl=mix(refl,pow(reflected.rgb,vec3(.4545)),visibility);
    fresnel=mix(fresnel,max(.32,fresnel),visibility);
  }
- vec3 color=mix(sea,refl,fresnel*(1.-.38*folded));
+ float gloss=fresnel*(1.-.38*folded);
+ // At night the mirrored sky is added last, over the dimmed water.
+ vec3 color=mix(sea,refl*(1.-night),gloss);
  color+=vec3(.085,.16,.123)*pow(crest,3.)*(a.b+.32);
  color+=vec3(.11,.32,.31)*((b.b*.5+c.b*.5)-.5)*info.x;
  color+=vec3(1.,.94,.78)*(pow(spec,410.)*(1.65-1.55*info.x)+pow(spec,44.)*.086);
@@ -558,8 +563,17 @@ void main(){
  // continuous with the sky even where the far mesh ends.
  float sparkle=pow(clamp(dot(r,normalize(vec3(sun.x,.28,sun.z))),0.,1.),90.);
  color+=vec3(1.,.91,.79)*sparkle*(.08+.92*smoothstep(.59,.78,c.a))*(1.-info.x);
+ if(night>.5){
+  float open=1.-clamp(foam,0.,1.);
+  vec3 soft=normalize(mix(n,vec3(0.,1.,0.),.8*clamp(foam,0.,1.)));
+  color*=ambient*(.72+.62*smoothstep(-.1,.8,dot(soft,sun))*(1.-.6*shade));
+  color+=refl*gloss*1.7*open;
+  // Moonlight on the ripples, and the aurora showing through the thin lip.
+  color+=vec3(.78,.90,1.)*(.95*pow(spec,320.)+.10*pow(spec,34.))*open;
+  color+=vec3(.02,.17,.11)*(crest+.5*transmission*face)*open;
+ }
  color=mix(color,haze(-V),1.-exp(-dist*.0019));
- color+=vec3(.028,.044,.052)*face;
+ color+=vec3(.028,.044,.052)*face*ambient;
  // Cut a clean, torn edge one pixel wide. A soft ramp shows up as a dot
  // pattern because coverage only has a few levels.
  float torn=.69-lipEdge*(1.+.58*(.5-c.b)+.56*(.5-streaks));

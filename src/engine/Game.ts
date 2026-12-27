@@ -21,6 +21,7 @@ import { SharkPass } from '../rendering/Shark'
 import { Impact } from '../rendering/Impact'
 import { Wake } from '../rendering/Wake'
 import { Finish } from '../rendering/Finish'
+import { NightSky } from '../rendering/NightSky'
 import { daylight, sunBearing, sunsetBearing } from '../rendering/daylight'
 import { Splash } from './Splash'
 const display = { cap: 0 }
@@ -32,6 +33,7 @@ export class Game {
   private sharkPass?: SharkPass
   private reflection = new Reflection()
   private finish = new Finish()
+  private nightSky?: NightSky
   private skylight = new T.HemisphereLight(0xa9ccff, 0x5d959f, 1.6)
   private terrain?: T.Group
   materials = new CoastMaterials()
@@ -70,13 +72,18 @@ export class Game {
   readonly ready: Promise<void>
   constructor(parent: HTMLElement, spot: Spot) {
     this.spot = spot
-    this.surfer = new Surfer(this.abort.signal, spot.difficulty)
+    this.surfer = new Surfer(this.abort.signal, spot.difficulty, spot.night)
 
     if (spot.id === 'esperance') this.sharkPass = new SharkPass(this.water.detail)
     this.start = spot.start
     this.ocean = new Ocean(spot.conditions, spot)
     this.sim = new Simulation(this.ocean)
     this.water.update(this.ocean, 0)
+    if (spot.night) {
+      const [x, z] = sunBearing
+      this.nightSky = new NightSky(new T.Vector3(x, daylight(0, true).height, z))
+      this.water.uniforms.sky.value = this.nightSky.texture
+    }
     const r = this.renderer
     parent.append(r.domElement)
     this.scene.add(this.surfer, this.water, this.skylight, this.sun)
@@ -206,11 +213,20 @@ export class Game {
     this.wake.reset()
     this.splash.reset()
     this.water.uniforms.session.value = Math.random() * 50
-    const { warmth } = daylight(c.hour)
+    const { warmth } = daylight(c.hour, this.spot.night)
     this.sun.color.set(0xfff0d8).lerp(new T.Color(0xffb47a), warmth)
     this.skylight.color.set(0xb4d4ff).lerp(new T.Color(0x93abe8), warmth)
     const fog = this.scene.fog as T.FogExp2
     fog.color.set(0xc3dcee).lerp(new T.Color(0xc4c6d8), warmth)
+    if (this.spot.night) {
+      this.sun.color.set(0xb9d4ff)
+      this.sun.intensity = 2.3
+      // The aurora lights everything a little from above.
+      this.skylight.color.set(0x7fd8c4)
+      this.skylight.groundColor.set(0x1d3a48)
+      this.skylight.intensity = 1.05
+      fog.color.set(0x1d3c48)
+    }
     fog.density = (coasts[this.spot.id].water?.fog ?? 0.00112) * (screen === 'explore' ? 1.1 : 1.6)
     if (!this.entering) this.draw(0)
   }
@@ -289,7 +305,11 @@ export class Game {
     else {
       const h = o.c.height / 3.3
       const hand = o.spot.hand
-      const offset = o.big ? o.c.height * (0.09 + 0.17 * Math.sin(t * 0.84)) : 1.55
+      const offset = o.big
+        ? o.c.height * (0.09 + 0.17 * Math.sin(t * 0.84))
+        : ['unstad', 'uluwatu'].includes(o.spot.id)
+          ? 4.2
+          : 1.55
       const x = o.section(0, age).pocket + hand * offset
       const z = o.section(x, age).crest + h * 1.46
       g.position.set(x, o.surface(x, z, age) + 0.056 + o.ripple(x, z, clock) - o.ripple(x, z, age), z)
@@ -394,7 +414,7 @@ export class Game {
     this.landmarkTarget.position.copy(r.focus)
     this.sun.target = coast ? this.landmarkTarget : g
     this.sun.position
-      .set(x, daylight(o.c.hour).height, z)
+      .set(x, daylight(o.c.hour, this.spot.night).height, z)
       .multiplyScalar(coast ? extent * 2.2 : 10)
       .add(this.sun.target.position)
   }
@@ -416,12 +436,14 @@ export class Game {
     sound.update(mix, bursts, pan, dt)
   }
   private render() {
+    this.nightSky?.update(this.renderer, this.time)
     this.scenery()
     const hold = this.sim.crash?.hold
     this.finish.apply(this.renderer, {
-      warmth: daylight(this.ocean.c.hour).warmth,
+      warmth: daylight(this.ocean.c.hour, this.spot.night).warmth,
       under: !!(this.whitewater && hold?.submerged) || !!this.sim.crash?.showingShark,
       glow: this.level > 0,
+      night: this.spot.night,
     })
   }
   private scenery() {
@@ -517,8 +539,9 @@ export class Game {
     this.release(this.scene)
     this.reflection.dispose()
     this.finish.dispose()
+    this.nightSky?.dispose()
     this.materials.dispose()
-    this.water.sky.dispose()
+    this.water.sky?.dispose()
     this.water.field?.dispose()
     this.water.coastline?.dispose()
     this.water.detail.dispose()

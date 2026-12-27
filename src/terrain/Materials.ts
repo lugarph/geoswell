@@ -18,7 +18,7 @@ export class CoastMaterials {
     return texture
   }
 
-  async surface(kind: 'terrain' | 'cliff' | 'wood' | 'plaster') {
+  async surface(kind: 'terrain' | 'cliff' | 'wood' | 'plaster', snow = false) {
     const layers =
       kind === 'terrain' ? ['ground', 'sand', 'cliff'] : [kind === 'plaster' ? 'sand' : kind]
     const uniforms: Record<string, T.IUniform> = {}
@@ -36,7 +36,7 @@ export class CoastMaterials {
       vertexColors: true,
       side: kind === 'terrain' ? T.FrontSide : T.DoubleSide,
     })
-    material.customProgramCacheKey = () => kind
+    material.customProgramCacheKey = () => kind + snow
     material.onBeforeCompile = (shader) => {
       Object.assign(shader.uniforms, uniforms)
       const varyings = 'varying vec3 site,axis;\n'
@@ -82,12 +82,21 @@ float grassWeight=smoothstep(-.04,.055,diffuseColor.g-diffuseColor.r)*(1.-sandWe
 vec4 beach=finishLayer(sandScan,sandRelief,site/6.,w,.5);
 vec4 meadow=finishLayer(groundScan,groundRelief,site/26.,w,.39);
 scan=mix(mix(scan,beach,sandWeight),meadow,grassWeight);
+${
+  snow
+    ? `// Snow fills in the small shapes of the ground under it.
+float drift=smoothstep(.3,.6,diffuseColor.b);
+scan.xyz*=1.-.72*drift;
+scan.w=mix(scan.w,1.,.7*drift);
+`
+    : 'float drift=0.;'
+}
 vec2 forest=site.xz+site.y*vec2(.77,.32);
 float patches=texture2D(groundScan,forest*.0061).g*.56+texture2D(groundScan,forest.yx*.00151).g*.44;
 diffuseColor.rgb*=mix(1.,.26+1.72*patches,grassWeight);
 float highland=smoothstep(24.,86.,site.y);
 vec3 facets=texture2D(cliffRelief,forest*.0022).xyz*2.-1.;
-scan.xyz+=facets*highland*.67;
+scan.xyz+=facets*highland*.67*(1.-.6*drift);
 diffuseColor.rgb*=mix(vec3(1.),vec3(.75,.86,1.05)*(.76+.63*facets.z),highland);
 diffuseColor.rgb*=mix(.58,1.,smoothstep(.06,.95,site.y+beach.w*.17));
 `

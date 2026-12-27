@@ -212,6 +212,21 @@ export const coasts: Record<string, Coast> = {
       fog: 0.00054,
     },
   },
+  unstad: {
+    button: 'Village',
+    title: 'Unstad Bay · Lofoten',
+    camera: [410, 26, 520, 300, 0.36, 0.1, 1.3],
+    water: {
+      deep: 0x072a3e,
+      shoal: 0x2f6f74,
+      lip: 0x4fb9a6,
+      sand: 0x8f8b84,
+      clarity: 0.4,
+      reef: 0.5,
+      surf: 0.6,
+      fog: 0.0004,
+    },
+  },
   bondi: { button: 'Icebergs', title: 'Bondi Icebergs', camera: [353, 4, -24, 82, 0.96, 0.66, 1.65] },
   esperance: {
     button: 'Shallows',

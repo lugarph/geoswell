@@ -44,7 +44,7 @@ function dress(m: T.MeshStandardMaterial, wet: number, paint = '', bump = '', fi
           `float wet = ${wet.toFixed(2)};\n${finish}${sheen}#include <opaque_fragment>`,
         )
   }
-  m.customProgramCacheKey = () => m.name + wet
+  m.customProgramCacheKey = () => m.name + wet + !!m.userData.cold
   return m
 }
 
@@ -100,13 +100,14 @@ export const looks: Record<string, (m: T.MeshStandardMaterial) => void> = {
       if (!iris) diffuseColor.rgb = mix(vec3(dot(diffuseColor.rgb, vec3(.3, .59, .11))), diffuseColor.rgb, .8);
       ${cloth}
       float covered = 0.;
+      ${m.userData.cold ? '// Gloves and boots for near-freezing water.\n if ((p.x > .2 && p.y > .1) || p.y < 0.) covered = 1.; else' : ''}
       if (p.x > .2 && p.y > .1) covered = 1. - smoothstep(-px1, px1, wrist);
       else if (p.y < 0.) covered = 1. - smoothstep(-px1, px1, ankle);
       if (covered > 0.) {
         ${neoprene}
         // A hem, a shade lighter where it folds back.
         float edge = p.y < 0. ? ankle : wrist;
-        fabric = mix(fabric, vec3(.03, .036, .044), smoothstep(-.012 - px1, -.012, edge));
+        fabric = mix(fabric, vec3(.03, .036, .044), smoothstep(-.012 - px1, -.012, edge) * (1. - smoothstep(.0, px1, edge)));
         diffuseColor.rgb = mix(diffuseColor.rgb, fabric * mix(.5, 1., vColor.r), covered);
       }`,
       `${creases} float height = crease * covered; roughnessFactor = mix(roughnessFactor, .62, covered);`,

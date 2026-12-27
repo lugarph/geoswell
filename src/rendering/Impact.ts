@@ -1,5 +1,6 @@
 import * as T from 'three'
 import type { Wipeout } from '../engine/Wipeout'
+import { ambient } from './daylight'
 import { trackPixels } from './pointSize'
 
 // A hollow crown of thrown water, fine fast droplets and a slower mist core.
@@ -19,6 +20,7 @@ export class Impact extends T.Points<T.BufferGeometry, T.ShaderMaterial> {
         transparent: true,
         depthWrite: false,
         uniforms: {
+          ambient,
           detail: { value: detail },
           clock: { value: 0 },
           power: { value: 1 },
@@ -56,12 +58,13 @@ export class Impact extends T.Points<T.BufferGeometry, T.ShaderMaterial> {
         }`,
         fragmentShader: `
         uniform sampler2D detail;
+        uniform vec3 ambient;
         varying float opacity,grain;
         void main(){
           vec2 q=gl_PointCoord;
           float a=1.-smoothstep(.025,.51,length(q-.5));
           float froth=texture2D(detail,q*.33+grain).b;
-          gl_FragColor=vec4(vec3(.66,.79,.84)+froth*.36,opacity*a*(.14+froth*1.33));
+          gl_FragColor=vec4((vec3(.66,.79,.84)+froth*.36)*ambient,opacity*a*(.14+froth*1.33));
         }`,
       }),
     )
