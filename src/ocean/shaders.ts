@@ -1,8 +1,8 @@
 export const skyFn = `
 uniform sampler2D sky;
 uniform float sunsetBeach;
-uniform float hour;
-vec3 sunlight(){return normalize(mix(vec3(.7,max(.25,(19.-hour)*.17),-.54),vec3(.68,(18.4-hour)*.107,-.72),sunsetBeach));}
+uniform float sunHeight,golden;
+vec3 sunlight(){return normalize(mix(vec3(.7,sunHeight,-.54),vec3(.68,sunHeight*.82,-.72),sunsetBeach));}
 // Roll bright light off gently so the sun and foam keep their color.
 vec3 shoulder(vec3 c){
  float m=max(c.r,max(c.g,c.b));
@@ -10,8 +10,14 @@ vec3 shoulder(vec3 c){
  float k=.82+.18*(1.-exp((.82-m)/.18));
  return mix(c*k/m,vec3(k),.34*smoothstep(1.,2.2,m));
 }
-float warmth(){return max(.44*(1.-smoothstep(8.,11.,hour)),smoothstep(13.8,18.6,hour));}
-vec3 haze(){return mix(vec3(.89,.957,.997),vec3(1.,.851,.737),warmth());}
+float warmth(){return golden;}
+// The air glows gold toward the sun and stays blue on the far side.
+vec3 haze(vec3 dir){
+ vec2 to=normalize(dir.xz+vec2(1e-5,0.)),sun=normalize(sunlight().xz);
+ float toward=pow(.5+.5*dot(to,sun),6.);
+ return mix(mix(vec3(.85,.945,1.),vec3(.80,.86,.94),warmth()),
+            mix(vec3(.94,.965,.97),vec3(1.,.85,.68),warmth()),toward);
+}
 vec3 atmosphere(vec3 dir){
  float altitude=asin(clamp(dir.y,0.,1.));
  vec2 uv=vec2(atan(dir.z,dir.x)*.159155+.495,altitude*.63662);
@@ -19,15 +25,15 @@ vec3 atmosphere(vec3 dir){
  du.x-=round(du.x);dv.x-=round(dv.x);
  vec3 s=textureGrad(sky,uv,du,dv).rgb;
  s=mix(s,vec3(.34,.73,.97),.35*(1.-smoothstep(.49,.9,s.r)));
- s=mix(haze(),s,smoothstep(-.025,.36,altitude));
+ s=mix(haze(dir),s,smoothstep(-.03,.30,altitude));
  float sun=clamp(dot(dir,sunlight()),0.,1.);
- vec3 dusk=mix(vec3(1.,.76,.59),vec3(.38,.48,.74),smoothstep(.05,.86,altitude))*(s.g+.29)+vec3(.42,.21,.10)*pow(sun,16.);
- dusk=mix(haze(),dusk,smoothstep(0.,.16,altitude));
+ vec3 dusk=mix(vec3(1.,.83,.68),vec3(.40,.60,.86),smoothstep(.02,.42,altitude))*(s.g+.33)+vec3(.42,.21,.10)*pow(sun,16.);
+ dusk=mix(haze(dir),dusk,smoothstep(0.,.15,altitude));
  // Warm low banks of cloud and soft glare as the lens turns into the light.
- s+=vec3(.16,.102,.048)*exp(-altitude*5.)*(.48+.52*sun);
+ s+=vec3(.06,.045,.024)*exp(-altitude*5.)*(.48+.52*sun);
  s+=vec3(.35,.28,.21)*pow(sun,14.);
  vec3 glow=vec3(1.,.93,.76)*1.3*smoothstep(.99962,.99988,sun)+vec3(1.,.82,.55)*(.42*pow(sun,900.)+.2*pow(sun,120.));
- return sunsetBeach*warmth()*vec3(1.,.78,.41)*smoothstep(.99973,.99993,sun)+mix(s,dusk,warmth())+glow;
+ return sunsetBeach*warmth()*vec3(1.,.78,.41)*smoothstep(.99973,.99993,sun)+mix(s,dusk,smoothstep(.1,.9,warmth()))+glow;
 }
 `
 // Small waves around the surfer: slope in xy, height in z, foam in w.
@@ -391,13 +397,16 @@ void main(){
  }
  // Shallow sunlit crests transmit green light. Below the lip the
  // longer optical path leaves a darker, blue-green pocket.
- float underLip=smoothstep(.39,.95,info.x)*smoothstep(.08,.69,info.w)*(1.-smoothstep(.01,.61,n.y));
+ // Seen from high above, the same wave is only a line on open water.
+ float within=1.-smoothstep(60.+5.*height,130.+9.*height,dist);
+ float folded=info.x*within;
+ float underLip=within*smoothstep(.39,.95,info.x)*smoothstep(.08,.69,info.w)*(1.-smoothstep(.01,.61,n.y));
  float transmission=smoothstep(.21,.95,info.w+.11*(a.b-.5)+.15*threads.x);
- sea*=mix(vec3(1.),vec3(.48,.68,.79),info.x*(1.-transmission*.77));
+ sea*=mix(vec3(1.),vec3(.48,.68,.79),folded*(1.-transmission*.77));
  sea*=1.-.38*underLip;
  sea+=vec3(.054,.155,.119)*transmission*(.62+threads.y)*face;
  sea*=.57+light*.52+(a.b+b.b-1.)*.19;
- sea*=1.-.49*info.x*(1.-crest);float inside=smoothstep(.45,.98,info.x)*smoothstep(.04,.5,-n.y)*(1.-info.y);
+ sea*=1.-.49*folded*(1.-crest);float inside=within*smoothstep(.45,.98,info.x)*smoothstep(.04,.5,-n.y)*(1.-info.y);
  sea*=1.-inside*.55;
  // Project the reflected scene onto the local water plane. Fade it out
  // on steep faces where a flat mirror would paint objects up the barrel.
@@ -413,7 +422,7 @@ void main(){
    refl=mix(refl,pow(reflected.rgb,vec3(.4545)),visibility);
    fresnel=mix(fresnel,max(.32,fresnel),visibility);
  }
- vec3 color=mix(sea,refl,fresnel*(1.-.38*info.x));
+ vec3 color=mix(sea,refl,fresnel*(1.-.38*folded));
  color+=vec3(.085,.16,.123)*pow(crest,3.)*(a.b+.32);
  color+=vec3(.11,.32,.31)*((b.b*.5+c.b*.5)-.5)*info.x;
  color+=vec3(1.,.94,.78)*(pow(spec,410.)*(1.65-1.55*info.x)+pow(spec,44.)*.086);
@@ -539,12 +548,17 @@ void main(){
  float shade=(1.-getShadowMask())*(1.-smoothstep(4.,10.,dist)*smoothstep(.16,.56,1.-n.y));
  color*=mix(vec3(1.),vec3(.61,.72,.8),shade);
  // Foam scatters light from the whole sky, so it takes less of the dusk tint.
- color*=mix(vec3(1.),vec3(1.,.73,.68),warmth()*(.65-.36*cap));
+ {
+  // The low sun gilds what faces it. The rest is lit by the blue sky.
+  float lit=smoothstep(-.1,.7,dot(normalize(mix(n,vec3(0.,1.,0.),.45*clamp(foam,0.,1.))),sun))*(1.-.75*shade);
+  vec3 gilt=mix(vec3(1.02,.985,.93),vec3(1.07,.97,.86),clamp(foam,0.,1.));
+  color*=mix(vec3(1.),mix(vec3(.80,.885,1.01),gilt,lit),(.35+.65*warmth())*(1.-.4*cap));
+ }
   // Fine glints in the moving capillary ripples. Keep the horizon
  // continuous with the sky even where the far mesh ends.
  float sparkle=pow(clamp(dot(r,normalize(vec3(sun.x,.28,sun.z))),0.,1.),90.);
  color+=vec3(1.,.91,.79)*sparkle*(.08+.92*smoothstep(.59,.78,c.a))*(1.-info.x);
- color=mix(color,haze(),1.-exp(-dist*.00124));
+ color=mix(color,haze(-V),1.-exp(-dist*.0019));
  color+=vec3(.028,.044,.052)*face;
  // Cut a clean, torn edge one pixel wide. A soft ramp shows up as a dot
  // pattern because coverage only has a few levels.

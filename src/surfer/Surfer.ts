@@ -4,7 +4,7 @@ import type { Spot } from '../locations/cloud9'
 import type { Wipeout } from '../engine/Wipeout'
 import { at, Body, rest as shape, sides, type Vec } from '../engine/Body'
 import { smooth } from '../ocean/wave'
-import { looks } from './look'
+import { glass, looks } from './look'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 const V = T.Vector3
 type V3 = T.Vector3
@@ -77,26 +77,14 @@ function board() {
   const deck = loft(root, 0xfff9df, rings, 36)
   deck.rotation.x = Math.PI / 2
   deck.receiveShadow = true
+  glass(deck.material)
   for (const side of [-1, 1]) {
     const rail = loft(
       root,
-      0x03b8af,
-      rings.map(([y, w, , x, z]) => [y, 0.009, 0.009, side * w, z]),
+      0x16324a,
+      rings.map(([y, w, , x, z]) => [y, 0.006, 0.007, side * w, z]),
     )
     rail.rotation.x = Math.PI / 2
-  }
-  for (const [z, r] of [
-    [0.68, 0.063],
-    [0.55, 0.03],
-    [-0.65, 0.145],
-  ]) {
-    const mark = new T.Mesh(
-      new T.CircleGeometry(r, 24),
-      new T.MeshStandardMaterial({ color: 0x11323b }),
-    )
-    mark.rotation.x = -Math.PI / 2
-    mark.position.set(0, 0.052, z)
-    root.add(mark)
   }
   // Three fins under the tail, toed in like a thruster.
   const outline = new T.Shape()
@@ -104,9 +92,9 @@ function board() {
   outline.quadraticCurveTo(0.03, -0.085, -0.055, -0.115)
   outline.quadraticCurveTo(-0.02, -0.055, -0.05, 0)
   const fin = new T.ShapeGeometry(outline, 8)
-  const glass = new T.MeshStandardMaterial({
-    color: 0x0b8f96,
-    roughness: 0.28,
+  const resin = new T.MeshStandardMaterial({
+    color: 0x14384f,
+    roughness: 0.3,
     side: T.DoubleSide,
   })
   for (const [x, z] of [
@@ -114,7 +102,7 @@ function board() {
     [0.135, -0.68],
     [-0.135, -0.68],
   ]) {
-    const m = new T.Mesh(fin, glass)
+    const m = new T.Mesh(fin, resin)
     m.position.set(x, -0.025, z)
     m.rotation.set(0, -Math.PI / 2 + x * 0.6, x * 0.9)
     m.castShadow = true

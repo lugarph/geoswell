@@ -149,7 +149,7 @@ The spots test checks each pin in both map views, searches by alternate names an
 | src/locations and src/terrain | Spot parameters, baked geographical grids, beach, boardwalk and instanced vegetation |
 | src/weather | Provider requests, local face estimate, session parsing and deterministic challenge |
 | src/input, src/camera | Common actions and viewing transforms |
-| src/surfer, src/rendering | Articulated character, deck and wake |
+| src/surfer, src/rendering | Articulated character, deck, wake, daylight and the final glow and color grading |
 | src/engine/Game.ts | Browser adapter, pointer handling, fixed-step accumulator and scene lifetime |
 | src/ui | React menus, touch input, controls and HUD |
 

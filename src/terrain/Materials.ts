@@ -93,6 +93,8 @@ diffuseColor.rgb*=mix(.58,1.,smoothstep(.06,.95,site.y+beach.w*.17));
 `
     : ''
 }
+// Dry the paint out. Real rock, scrub and render are quieter than their maps.
+diffuseColor.rgb=mix(vec3(dot(diffuseColor.rgb,vec3(.3,.59,.11))),diffuseColor.rgb,${kind === 'cliff' ? '.62' : '.74'});
 float contrast=${{ wood: '1.4', plaster: '.53', cliff: '1.8', terrain: '1.45' }[kind]};
 diffuseColor.rgb*=clamp(1.+(scan.w-1.)*contrast,.12,1.95);
 ${

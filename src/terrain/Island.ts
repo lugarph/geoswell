@@ -290,9 +290,9 @@ export async function island(spot: Spot, materials: CoastMaterials, field?: T.Da
       p.setY(i, Math.max(Math.abs(x), Math.abs(z)) < skip ? -14 : y)
       c.set(
         bondi && sandstone(x, z) > 0.32 && y < 17
-          ? 0xd6a273
+          ? 0xc4a684
           : (cliffs || bluff(x, z)) && y < 29
-            ? 0xc89e74
+            ? 0xb5a78d
             : north && y > 4
               ? 0x88824f
               : y < (beach ? 2.53 : 1.85)

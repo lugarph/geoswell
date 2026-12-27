@@ -20,6 +20,8 @@ import { Whitewater } from '../rendering/Whitewater'
 import { SharkPass } from '../rendering/Shark'
 import { Impact } from '../rendering/Impact'
 import { Wake } from '../rendering/Wake'
+import { Finish } from '../rendering/Finish'
+import { daylight, sunBearing, sunsetBearing } from '../rendering/daylight'
 import { Splash } from './Splash'
 const display = { cap: 0 }
 export type Screen = 'flyover' | 'home' | 'explore' | 'play' | 'demo'
@@ -29,6 +31,8 @@ export class Game {
   private whitewater?: Whitewater
   private sharkPass?: SharkPass
   private reflection = new Reflection()
+  private finish = new Finish()
+  private skylight = new T.HemisphereLight(0xa9ccff, 0x5d959f, 1.6)
   private terrain?: T.Group
   materials = new CoastMaterials()
   water = new Water()
@@ -45,7 +49,7 @@ export class Game {
   sim: Simulation
   spot: Spot
   landmarkTarget = new T.Object3D()
-  sun = new T.DirectionalLight(0xfff2d9, 2.85)
+  sun = new T.DirectionalLight(0xfff2d9, 3.5)
   screen: Screen = 'home'
   demo?: Demo
   flightTime = 0
@@ -75,7 +79,7 @@ export class Game {
     this.water.update(this.ocean, 0)
     const r = this.renderer
     parent.append(r.domElement)
-    this.scene.add(this.surfer, this.water, new T.HemisphereLight(0xeaf3ff, 0x8cb4c6, 1.5), this.sun)
+    this.scene.add(this.surfer, this.water, this.skylight, this.sun)
     this.scene.add(this.landmarkTarget, this.impact)
     this.sun.shadow.mapSize.set(1536, 1536)
     r.shadowMap.type = T.PCFShadowMap
@@ -202,9 +206,12 @@ export class Game {
     this.wake.reset()
     this.splash.reset()
     this.water.uniforms.session.value = Math.random() * 50
-    const dusk = Math.max(0.44 * (1 - smooth(8, 11, c.hour)), smooth(13.8, 18.6, c.hour))
-    this.sun.color.set(0xfff3df).lerp(new T.Color(0xffb582), dusk)
-    this.scene.fog?.color.set(0xc7e1f2).lerp(new T.Color(0xffd8bc), dusk)
+    const { warmth } = daylight(c.hour)
+    this.sun.color.set(0xfff0d8).lerp(new T.Color(0xffb47a), warmth)
+    this.skylight.color.set(0xb4d4ff).lerp(new T.Color(0x93abe8), warmth)
+    const fog = this.scene.fog as T.FogExp2
+    fog.color.set(0xc3dcee).lerp(new T.Color(0xc4c6d8), warmth)
+    fog.density = (coasts[this.spot.id].water?.fog ?? 0.00112) * (screen === 'explore' ? 1.1 : 1.6)
     if (!this.entering) this.draw(0)
   }
   draw(dt: number) {
@@ -383,11 +390,12 @@ export class Game {
       shadow.normalBias = coast ? 0.065 : 0.004
       shadow.bias = coast ? -0.00012 : -0.000008
     }
+    const [x, z] = this.spot.id === 'seminyak' ? sunsetBearing : sunBearing
     this.landmarkTarget.position.copy(r.focus)
     this.sun.target = coast ? this.landmarkTarget : g
     this.sun.position
-      .set(7, Math.max(2.5, (19 - o.c.hour) * 1.7), this.spot.id === 'seminyak' ? -7.2 : -5.4)
-      .multiplyScalar(coast ? extent * 0.22 : 1)
+      .set(x, daylight(o.c.hour).height, z)
+      .multiplyScalar(coast ? extent * 2.2 : 10)
       .add(this.sun.target.position)
   }
   private listen(dt: number) {
@@ -408,6 +416,15 @@ export class Game {
     sound.update(mix, bursts, pan, dt)
   }
   private render() {
+    this.scenery()
+    const hold = this.sim.crash?.hold
+    this.finish.apply(this.renderer, {
+      warmth: daylight(this.ocean.c.hour).warmth,
+      under: !!(this.whitewater && hold?.submerged) || !!this.sim.crash?.showingShark,
+      glow: this.level > 0,
+    })
+  }
+  private scenery() {
     const crash = this.sim.crash
     if (this.sharkPass && crash?.showingShark) {
       this.sharkPass.update(crash.sharkTime, this.rig.cam.aspect, crash.sharkDirection)
@@ -499,6 +516,7 @@ export class Game {
     if (this.sharkPass) this.release(this.sharkPass)
     this.release(this.scene)
     this.reflection.dispose()
+    this.finish.dispose()
     this.materials.dispose()
     this.water.sky.dispose()
     this.water.field?.dispose()

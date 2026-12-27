@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js'
 
 type Field = (x: number, z: number) => number
 const wood = 0x925938,
@@ -83,13 +83,29 @@ export function landmarks(
       const a = p.getX(i),
         b = p.getY(i),
         c = p.getZ(i)
-      const r = 1 + 0.14 * Math.sin(4 * a + 6 * b + z) + 0.09 * Math.cos(6 * c + 3 * b + x)
-      const stratum =
-        0.045 * Math.sin(17 * b + a * 1.8 + z) + 0.026 * Math.cos(14 * a + 21 * c + 9 * b + x)
-      p.setXYZ(i, a * (r + stratum), b * (1.26 - 0.34 * b * b) * r, c * (r + stratum))
-      g.attributes.normal.setXYZ(i, a, b, c)
+      // Square off the ball, then split it along joints and worn ledges.
+      const square = (a ** 6 + b ** 6 + c ** 6) ** (-1 / 6)
+      const joint =
+        Math.abs(Math.sin(2.3 * a + 1.1 * c + z)) * Math.abs(Math.cos(2.1 * c - 0.9 * a + x))
+      const r =
+        square * (0.8 + 0.3 * Math.sqrt(joint)) +
+        0.07 * Math.sin(4 * a + 6 * b + z) +
+        0.05 * Math.cos(9 * c + 5 * b + x)
+      const ledge = 0.05 * Math.abs(Math.sin(8 * b + 1.4 * a + z)) + 0.02 * Math.sin(23 * b + 9 * c + x)
+      p.setXYZ(i, a * (r + ledge), b * r, c * (r + ledge))
     }
-    add(g.scale(w, h, d).rotateY(random() * 0.5), x, y, z, color)
+    // Shade the real surface, with no seams between its faces.
+    g.deleteAttribute('normal')
+    g.deleteAttribute('uv')
+    const stone = mergeVertices(g, 1e-3)
+    stone.computeVertexNormals()
+    const lean = (random() - 0.5) * 0.24
+    const solid = stone
+      .toNonIndexed()
+      .scale(w, h, d)
+      .rotateZ(lean)
+      .rotateY(random() * 0.9 - 0.2)
+    add(solid, x, y, z, color)
     rocks.push(pieces.pop()!)
   }
   function shore(x: number, from = 0) {
@@ -289,10 +305,10 @@ export function landmarks(
           x,
           2 + i * 6,
           z + 5 + i * 4,
-          7 + random() * 7,
-          6,
-          10 + random() * 5,
-          [0x6b5747, 0xbda179, 0xe2bc84, 0xdac092][i],
+          9 + random() * 6,
+          5.4 + random() * 1.8,
+          9 + random() * 5,
+          [0x6a6259, 0xa69c8a, 0xc9bda5, 0xbdb49d][i],
         )
     }
     for (const x of [13, 48, 76, 155]) {

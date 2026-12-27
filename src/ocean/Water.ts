@@ -2,6 +2,7 @@ import { coasts } from '../locations/coasts'
 import { shoreField } from '../terrain/Australia'
 import { makeSpray } from './Spray'
 import * as T from 'three'
+import { daylight } from '../rendering/daylight'
 import { profile, Ocean } from './wave'
 import { vertex, fragment, skyFn } from './shaders'
 import { column, meshFocus } from './columns'
@@ -108,7 +109,8 @@ export class Water extends T.Group {
     session: { value: 0 },
     sky: { value: this.sky },
     detail: { value: this.detail },
-    hour: { value: 15 },
+    sunHeight: { value: 0.4 },
+    golden: { value: 0.3 },
     quality: { value: 1 },
   }
   private spray: T.Points
@@ -221,6 +223,7 @@ export class Water extends T.Group {
     this.spray.geometry.setDrawRange(0, counts[this.uniforms.quality.value])
     const { span, reach, thickness, variation } = o.shape
     this.uniforms.breakShape.value.set(span, reach, thickness, variation)
+    const sun = daylight(o.c.hour)
     const values = {
       closeoutDistance: o.closeoutDistance,
       peak: o.spot.peak,
@@ -244,7 +247,8 @@ export class Water extends T.Group {
       power: o.curl,
       seed: o.c.seed,
       spacing: o.spacing,
-      hour: o.c.hour,
+      sunHeight: sun.height,
+      golden: sun.warmth,
     }
     for (const [k, v] of Object.entries(values)) this.uniforms[k].value = v
   }
