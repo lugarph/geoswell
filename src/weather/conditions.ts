@@ -90,7 +90,7 @@ export async function live(spot: Spot): Promise<Forecast> {
     encodeURIComponent(spot.timezone) +
     '&forecast_days=1&current='
   const json = async (url: string) => {
-    const r = await fetch(url, { signal: AbortSignal.timeout(7500) })
+    const r = await fetch(url, { signal: AbortSignal.timeout(15000) })
     if (!r.ok) throw Error(r.statusText)
     return r.json()
   }
@@ -113,16 +113,42 @@ export async function live(spot: Spot): Promise<Forecast> {
       source: 'Open-Meteo',
       marine: m.current,
       weather: w?.current ?? {},
-      rise: w?.daily.sunrise[0],
-      set: w?.daily.sunset[0],
+      rise: w?.daily.sunrise[0] ?? '',
+      set: w?.daily.sunset[0] ?? '',
       conditions: localFace(m.current, w?.current ?? {}, spot),
     }
+    // Without the wind the forecast is only half there, so ask again next time.
     try {
-      localStorage.setItem(key, JSON.stringify({ at: Date.now(), value }))
+      if (w) localStorage.setItem(key, JSON.stringify({ at: Date.now(), value }))
     } catch {}
     return value
   } catch {
     return { ...fallback, conditions: spot.conditions }
+  }
+}
+const refresh = 900000
+// Keep a spot's forecast up to date. A slow or failed reply is tried again,
+// at first after a few seconds, and never replaces a better one.
+export function follow(spot: Spot, update: (forecast: Forecast) => void) {
+  let timer: ReturnType<typeof setTimeout>,
+    stopped = false,
+    wait = 4000,
+    best = -1
+  const load = async () => {
+    const next = await live(spot)
+    if (stopped) return
+    const parts = (next.time ? 1 : 0) + (next.rise ? 1 : 0)
+    if (parts > best || parts === 2) {
+      best = parts
+      update(next)
+    }
+    timer = setTimeout(load, parts === 2 ? refresh : wait)
+    wait = parts === 2 ? 4000 : Math.min(wait * 3, refresh)
+  }
+  load()
+  return () => {
+    stopped = true
+    clearTimeout(timer)
   }
 }
 export function daily(day = Math.floor(Date.now() / 86400000), spot: Spot = cloud9) {

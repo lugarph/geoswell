@@ -50,7 +50,7 @@ import {
   heightRange,
   parse,
   daily,
-  live,
+  follow,
   fallback,
   share,
   type Mode,
@@ -160,7 +160,9 @@ export function App({ spot, onMap }: { spot: Spot; onMap: () => void }) {
     ref = useRef<Game | null>(null)
   const [screen, screenTo] = useState<Screen>(firstScreen),
     [mode, setMode] = useState(initial.mode)
-  const [forecast, setForecast] = useState({ ...fallback, conditions: defaults }),
+  // The newest forecast waits in latest until no ride is under way.
+  const [latest, arrive] = useState({ ...fallback, conditions: defaults })
+  const [forecast, setForecast] = useState(latest),
     [shared, setShared] = useState(initial.shared)
   const [c, conditions] = useState(initial.conditions),
     [draft, edit] = useState(c),
@@ -183,7 +185,9 @@ export function App({ spot, onMap }: { spot: Spot; onMap: () => void }) {
     notify(x)
     setTimeout(() => notify(''), 2400)
   }
-  function go(to: Screen, params = c, p = start) {
+  function go(to: Screen, params = liveMode ? latest.conditions : c, p = start) {
+    setForecast(latest)
+    conditions(params)
     if (explore && game?.rig.scenic) coastalView(false)
     if (demo && to !== 'demo' && firstScreen === 'demo') {
       const url = new URL(location.href)
@@ -247,17 +251,18 @@ export function App({ spot, onMap }: { spot: Spot; onMap: () => void }) {
     g.set(firstScreen, initial.conditions, initial.start)
     if (firstScreen === 'explore') g.rig.lookout(spot)
     g.quality(-1)
-    const load = () => live(spot).then(setForecast)
-    load()
-    const timer = setInterval(load, 900000)
+    const unfollow = follow(spot, arrive)
     const full = () => setFull(!!document.fullscreenElement)
     document.addEventListener('fullscreenchange', full)
     return () => {
-      clearInterval(timer)
+      unfollow()
       g.dispose()
       document.removeEventListener('fullscreenchange', full)
     }
   }, [])
+  useEffect(() => {
+    if (!play) setForecast(latest)
+  }, [latest, play])
   useEffect(() => {
     if (liveMode && !play) {
       conditions(forecast.conditions)
@@ -341,7 +346,7 @@ export function App({ spot, onMap }: { spot: Spot; onMap: () => void }) {
       window.removeEventListener('keyup', up)
       window.removeEventListener('blur', blur)
     }
-  }, [screen, panel, c, start, mode, view, loading])
+  }, [screen, panel, c, latest, shared, start, mode, view, loading])
   const url = share(mode, c, start, spot)
   const m = forecast.marine
   const point = (x: number, z: number) => {
@@ -448,7 +453,7 @@ export function App({ spot, onMap }: { spot: Spot; onMap: () => void }) {
                     className={mode === m ? 'active' : ''}
                     onClick={() => {
                       if (!i) {
-                        choose(m, forecast.conditions)
+                        choose(m, latest.conditions)
                         if (mode === m) open(4)
                       } else if (i === 1) {
                         edit(c)
@@ -989,7 +994,7 @@ export function App({ spot, onMap }: { spot: Spot; onMap: () => void }) {
                       const { x, z } = sim.endPosition ?? sim
                       const p = { x: clamp(x, l.xmin, l.xmax), z: clamp(z, l.zmin, l.zmax) }
                       setStart(p)
-                      go('play', c, p)
+                      go('play', undefined, p)
                     }}
                   >
                     <Waves />

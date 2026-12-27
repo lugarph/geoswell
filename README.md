@@ -34,24 +34,24 @@ Sharks appear only at Esperance. Each wipeout there has a one-in-four chance of 
 
 Each link opens the location directly. On the map, select its pin or name, then press **Enter**. Where breaks sit close together, the lines connect each label to its location.
 
-| Break | Location | Ride |
-|---|---|---|
-| [Cloud 9](https://geoswell.vercel.app/?spot=cloud9) | Siargao | Fast right-hand barrel by the boardwalk |
-| [Seminyak](https://geoswell.vercel.app/?spot=seminyak) | Bali | Mellow right over sand |
-| [Uluwatu](https://geoswell.vercel.app/?spot=uluwatu) | Bali | Long left along the cliffs |
-| [Waikiki](https://geoswell.vercel.app/?spot=waikiki) | Oʻahu | Gentle longboard right |
-| [Pipeline](https://geoswell.vercel.app/?spot=pipeline) | Oʻahu | Fast hollow left |
-| [Teahupo’o](https://geoswell.vercel.app/?spot=teahupoo) | Tahiti | Late takeoff into a heavy left |
-| [Nazaré](https://geoswell.vercel.app/?spot=nazare) | Praia do Norte | Big right on a 12–30 m simulated face |
-| [Mavericks](https://geoswell.vercel.app/?spot=mavericks) | Half Moon Bay, California | Reef right on an 8–23.1 m simulated face |
-| [Guiuan](https://geoswell.vercel.app/?spot=guiuan) | ABCD Beach, Eastern Samar | Quick reef left |
-| [San Juan](https://geoswell.vercel.app/?spot=sanjuan) | Urbiztondo, La Union | Short beach right |
-| [Sabang Beach](https://geoswell.vercel.app/?spot=sabang) | Baler, Aurora | Rolling left for beginners |
-| [El Nido](https://geoswell.vercel.app/?spot=elnido) | Duli Beach, Palawan | Carving left with a short barrel |
-| [Long Beach](https://geoswell.vercel.app/?spot=longbeach) | Alimanguan, San Vicente | Long, forgiving right |
-| [Bondi Beach](https://geoswell.vercel.app/?spot=bondi) | Sydney, New South Wales | Short right on an urban beach |
-| [Esperance](https://geoswell.vercel.app/?spot=esperance) | West Beach, Western Australia | Fast, hollow left |
-| [Unstad](https://geoswell.vercel.app/?spot=unstad) | Lofoten, Norway | Long left at night, under the northern lights |
+| Break                                                     | Location                      | Ride                                          |
+| --------------------------------------------------------- | ----------------------------- | --------------------------------------------- |
+| [Cloud 9](https://geoswell.vercel.app/?spot=cloud9)       | Siargao                       | Fast right-hand barrel by the boardwalk       |
+| [Seminyak](https://geoswell.vercel.app/?spot=seminyak)    | Bali                          | Mellow right over sand                        |
+| [Uluwatu](https://geoswell.vercel.app/?spot=uluwatu)      | Bali                          | Long left along the cliffs                    |
+| [Waikiki](https://geoswell.vercel.app/?spot=waikiki)      | Oʻahu                         | Gentle longboard right                        |
+| [Pipeline](https://geoswell.vercel.app/?spot=pipeline)    | Oʻahu                         | Fast hollow left                              |
+| [Teahupo’o](https://geoswell.vercel.app/?spot=teahupoo)   | Tahiti                        | Late takeoff into a heavy left                |
+| [Nazaré](https://geoswell.vercel.app/?spot=nazare)        | Praia do Norte                | Big right on a 12–30 m simulated face         |
+| [Mavericks](https://geoswell.vercel.app/?spot=mavericks)  | Half Moon Bay, California     | Reef right on an 8–23.1 m simulated face      |
+| [Guiuan](https://geoswell.vercel.app/?spot=guiuan)        | ABCD Beach, Eastern Samar     | Quick reef left                               |
+| [San Juan](https://geoswell.vercel.app/?spot=sanjuan)     | Urbiztondo, La Union          | Short beach right                             |
+| [Sabang Beach](https://geoswell.vercel.app/?spot=sabang)  | Baler, Aurora                 | Rolling left for beginners                    |
+| [El Nido](https://geoswell.vercel.app/?spot=elnido)       | Duli Beach, Palawan           | Carving left with a short barrel              |
+| [Long Beach](https://geoswell.vercel.app/?spot=longbeach) | Alimanguan, San Vicente       | Long, forgiving right                         |
+| [Bondi Beach](https://geoswell.vercel.app/?spot=bondi)    | Sydney, New South Wales       | Short right on an urban beach                 |
+| [Esperance](https://geoswell.vercel.app/?spot=esperance)  | West Beach, Western Australia | Fast, hollow left                             |
+| [Unstad](https://geoswell.vercel.app/?spot=unstad)        | Lofoten, Norway               | Long left at night, under the northern lights |
 
 **How to play** uses a standard practice barrel at every coast so you can finish all six actions. **Surf now** returns to the local wave settings.
 
@@ -66,8 +66,8 @@ Each link opens the location directly. On the map, select its pin or name, then 
 Choose **Explore** and then **Icebergs** at Bondi or **Shallows** at Esperance. Drag to orbit, zoom with the wheel or pinch, and choose **Lineup** to return to your starting point. You can also start surfing directly from the viewpoint.
 
 | [Bondi Icebergs](https://geoswell.vercel.app/?spot=bondi&view=coast) | [West Beach shallows](https://geoswell.vercel.app/?spot=esperance&view=coast) |
-|---|---|
-| ![Pools at Bondi](public/bondi.jpg) | ![Reef and sand at Esperance](public/esperance.jpg) |
+| -------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| ![Pools at Bondi](public/bondi.jpg)                                  | ![Reef and sand at Esperance](public/esperance.jpg)                           |
 
 ## Run locally
 
@@ -94,16 +94,16 @@ Hold **Space** or **Paddle** as the wave approaches. The board turns down the li
 
 **Barrel riding** at Pipeline, Teahupo’o, Cloud 9, Uluwatu, Guiuan and Esperance rewards a deliberate stall. After takeoff, release Space and hold **S** or pull the stick straight down for about a second. When the lip wraps around you, release the stall and link climbing and descending pumps. The inside section closes faster, especially at Teahupo’o. A long stall or a late pump can leave you in the whitewater. A clean exit after riding deep earns 250 points plus 80 per second spent deep in the barrel.
 
-| Input | Action |
-|---|---|
-| W/S, up/down or left stick vertical | Paddle forward or back, then accelerate or stall |
-| A/D, left/right or left stick horizontal | Steer while paddling, then turn toward the trough or lip |
-| S + D | Start a cutback ahead of the foam. Release to resume down the line |
-| D, then Space at the lip | Launch an air from an open lip. Let the board straighten to land it |
-| Space or lower gamepad face button | Paddle and take off in the catch window, then hold while climbing and release as you turn downhill |
-| Drag, wheel, pinch | Orbit and zoom |
-| WASD or two-finger drag in Explore | Fly along the coast |
-| C, R, H, M, Escape | Cycle cameras, restart, hide interface, mute, pause or resume |
+| Input                                    | Action                                                                                             |
+| ---------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| W/S, up/down or left stick vertical      | Paddle forward or back, then accelerate or stall                                                   |
+| A/D, left/right or left stick horizontal | Steer while paddling, then turn toward the trough or lip                                           |
+| S + D                                    | Start a cutback ahead of the foam. Release to resume down the line                                 |
+| D, then Space at the lip                 | Launch an air from an open lip. Let the board straighten to land it                                |
+| Space or lower gamepad face button       | Paddle and take off in the catch window, then hold while climbing and release as you turn downhill |
+| Drag, wheel, pinch                       | Orbit and zoom                                                                                     |
+| WASD or two-finger drag in Explore       | Fly along the coast                                                                                |
+| C, R, H, M, Escape                       | Cycle cameras, restart, hide interface, mute, pause or resume                                      |
 
 Touch uses the left thumb pad and right action button. Landscape provides the widest view. The default **Chase** camera looks forward from the tail and moves closer inside a barrel. **Board** puts the camera near the rider. **Follow** looks back into the tube.
 
@@ -113,7 +113,7 @@ The browser generates all sound as you ride, so there are no audio files to load
 
 ## Sessions
 
-- **Live Surf** adapts offshore forecasts to local waves. Select the numbers for source time, offshore readings and model notes. Demo conditions appear when the network is unavailable.
+- **Live Surf** adapts offshore forecasts to local waves. Select the numbers for source time, offshore readings and model notes. Demo conditions appear when the network is slow or unavailable. The game keeps trying and switches to the live forecast between rides.
 - **Free Surf** changes face height, period, direction, wind, sea level, daylight and difficulty.
 - **Daily** uses a fixed UTC-day seed, starting point and conditions. Scores are local to a ride.
 - **Share** copies a URL with the break, starting point, mode, seed and settings. A shared live session uses frozen conditions. Selecting Live Surf again requests the local live view. Links made on localhost only resolve on that machine. Cross-device sharing requires an accessible host.
@@ -143,23 +143,22 @@ BASE_URL=http://localhost:4173 npm run screenshots
 
 The spots test checks each pin in both map views, searches by alternate names and rides every break using keyboard or emulated touch. The map test checks Google Maps loading, search, switching coasts, starting a ride and opening a shared session. The browser test exercises a real WebGL canvas and reads the HUD. The screenshot script replaces the review images under docs. Run `npm run format` to apply Prettier.
 
-| Module | Responsibility |
-|---|---|
-| src/engine/Simulation.ts | Fixed 90 Hz simulation, eligibility, board dynamics, scoring, ride lifecycle. No DOM or rendering dependency |
-| src/engine/Wipeout.ts, Body.ts, LooseBoard.ts, Flow.ts | Falls: jointed body, loose board, leash and the water velocity that moves them |
-| src/engine/Balance.ts, Splash.ts | How the riding body sways, and how the board and body disturb the water |
-| src/ocean | Cross-section sampling, mesh resolution, shaders, procedural ripples and spray |
-| src/locations and src/terrain | Spot parameters, baked geographical grids, beach, boardwalk and instanced vegetation |
-| src/weather | Provider requests, local face estimate, session parsing and deterministic challenge |
-| src/input, src/camera | Common actions and viewing transforms |
-| src/surfer, src/rendering | Articulated character, deck, wake, daylight and the final glow and color grading |
-| src/engine/Game.ts | Browser adapter, pointer handling, fixed-step accumulator and scene lifetime |
-| src/ui | React menus, touch input, controls and HUD |
+| Module                                                 | Responsibility                                                                                               |
+| ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------ |
+| src/engine/Simulation.ts                               | Fixed 90 Hz simulation, eligibility, board dynamics, scoring, ride lifecycle. No DOM or rendering dependency |
+| src/engine/Wipeout.ts, Body.ts, LooseBoard.ts, Flow.ts | Falls: jointed body, loose board, leash and the water velocity that moves them                               |
+| src/engine/Balance.ts, Splash.ts                       | How the riding body sways, and how the board and body disturb the water                                      |
+| src/ocean                                              | Cross-section sampling, mesh resolution, shaders, procedural ripples and spray                               |
+| src/locations and src/terrain                          | Spot parameters, baked geographical grids, beach, boardwalk and instanced vegetation                         |
+| src/weather                                            | Provider requests, local face estimate, session parsing and deterministic challenge                          |
+| src/input, src/camera                                  | Common actions and viewing transforms                                                                        |
+| src/surfer, src/rendering                              | Articulated character, deck, wake, daylight and the final glow and color grading                             |
+| src/engine/Game.ts                                     | Browser adapter, pointer handling, fixed-step accumulator and scene lifetime                                 |
+| src/ui                                                 | React menus, touch input, controls and HUD                                                                   |
 
 The browser app requires no Python installation. Regeneration of the checked-in terrain uses NumPy, SciPy, Shapely 2, Pillow, requests and a local OSM extract. Run `python3 scripts/coast.py path/to/map.osm` from the root. For Seminyak run `python3 scripts/seminyak.py path/to/north.osm path/to/south.osm`. For the other thirteen, run `python3 scripts/breaks.py path/to/extracts`. Append a spot ID to rebuild only that break. The first two scripts expect the specific way IDs documented in [REFERENCES.md](REFERENCES.md). `python3 scripts/surface.py` regenerates the packed water detail texture. `python3 scripts/rider.py path/to/data path/to/assets` rebuilds the surfer from the MakeHuman files listed at the top of that script.
 
 [Product scope](SPEC.md) · [Implementation and limitations](PROGRESS.md) · [Sources and licenses](REFERENCES.md)
-
 
 ## Live site
 

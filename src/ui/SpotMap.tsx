@@ -19,7 +19,7 @@ import {
   X,
 } from 'lucide-react'
 import { spots, type Spot } from '../locations/cloud9'
-import { live, type Forecast } from '../weather/conditions'
+import { follow, type Forecast } from '../weather/conditions'
 import { Flag } from './Flag'
 import { SurfWorld } from './SurfWorld'
 import './spot-map.css'
@@ -46,16 +46,9 @@ export function SpotMap({ initial, enter }: Props) {
   const [reset, resetView] = useState(0)
   const input = useRef<HTMLInputElement>(null)
   useEffect(() => {
-    let active = true
-    const refresh = () =>
-      Promise.all(
-        spots.map(async (spot) => {
-          const result = await live(spot)
-          if (active) setResults((old) => ({ ...old, [spot.id]: result }))
-        }),
-      )
-    refresh()
-    const timer = setInterval(refresh, 900000)
+    const stops = spots.map((spot) =>
+      follow(spot, (result) => setResults((old) => ({ ...old, [spot.id]: result }))),
+    )
     const shortcuts = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault()
@@ -69,8 +62,7 @@ export function SpotMap({ initial, enter }: Props) {
     }
     window.addEventListener('keydown', shortcuts)
     return () => {
-      active = false
-      clearInterval(timer)
+      stops.forEach((stop) => stop())
       window.removeEventListener('keydown', shortcuts)
     }
   }, [])
