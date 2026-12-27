@@ -1,3 +1,4 @@
+import { Balance } from './Balance.ts'
 import { Board, boardScale, bridge } from './Board.ts'
 import { Pump } from './Pump.ts'
 import { Score } from './Score.ts'
@@ -34,6 +35,12 @@ const frameKeys = [
   'stroke',
   'paddling',
   'speed',
+  'leanX',
+  'leanY',
+  'leanZ',
+  'swingX',
+  'swingY',
+  'swingZ',
 ] as const
 export type RideFrame = Record<(typeof frameKeys)[number], number>
 
@@ -59,6 +66,27 @@ export class Simulation {
   get slip() {
     return this.board.slip
   }
+  // Where the hips and hands trail behind the board, in board space.
+  readonly balance = new Balance()
+  get leanX() {
+    return this.balance.hips[0]
+  }
+  get leanY() {
+    return this.balance.hips[1]
+  }
+  get leanZ() {
+    return this.balance.hips[2]
+  }
+  get swingX() {
+    return this.balance.arms[0]
+  }
+  get swingY() {
+    return this.balance.arms[1]
+  }
+  get swingZ() {
+    return this.balance.arms[2]
+  }
+  private carried = [0, 0, 0]
   readonly assist: number
   readonly length: number
   // Water above the nose of the hull, in metres.
@@ -683,6 +711,15 @@ export class Simulation {
     this.buried = nose < 0.65 ? Math.max(0, nose - lift) : 0
     return middle + lift
   }
+  // Measure how the board really accelerated and let the body feel it.
+  private sway(hold: number) {
+    const now = [this.vx, this.vy, this.vz]
+    const [ax, ay, az] = now.map((v, i) => (v - this.carried[i]) / step)
+    this.carried = now
+    const c = Math.cos(this.yaw),
+      s = Math.sin(this.yaw)
+    this.balance.advance([ax * c - az * s, ay, ax * s + az * c], hold, step)
+  }
   private pose() {
     const { ocean: o, x, z, age: t } = this
     if (this.phase === 'paddle' || this.duration === 0) this.board.float(o.surface(x, z, t))
@@ -724,6 +761,7 @@ export class Simulation {
       ((pitch - this.pitch) * this.contact - (1 - this.contact) * 0.024) *
       (this.time ? (o.big ? 0.16 : 0.24) : 1)
     this.bank += (bank - this.bank) * this.contact * (this.time ? 0.18 : 1)
+    this.sway(entry)
     if (!riding) return
 
     const uphill = smooth(0.35, o.big ? 4.3 : 2.4, -down)

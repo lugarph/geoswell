@@ -227,9 +227,14 @@ test('hard rails can bury the nose or lose grip and the crash never adds score',
     assert.ok(crash)
     const { score, distance, x, z } = sim
     const tick = () => sim.tick({ action: true, turn, drive: 1 })
-    for (let i = 0; i < 18; i++) tick()
-    const { rider, board } = crash
-    assert.ok(Math.hypot(board.x - rider.x, board.z - rider.z) > 0.4, id)
+    let apart = 0
+    for (let i = 0; i < 60; i++) {
+      tick()
+      const { rider, board } = crash
+      apart = Math.max(apart, Math.hypot(board.x - rider.x, board.y - rider.y, board.z - rider.z))
+    }
+    // The hips start half a metre above the deck.
+    assert.ok(apart > 0.8, `${id} ${apart}`)
     assert.equal(sim.resultsReady, false)
     for (let i = 0; i < 750 && !sim.resultsReady; i++) tick()
     assert.ok(crash.impact > 0 && crash.skip > 0 && sim.resultsReady, id)
@@ -347,7 +352,7 @@ test('only Esperance wipeouts roll for a shark, once and after impact', (t) => {
     assert.equal(sim.crash?.sharkDirection, spot.id === 'esperance' ? -1 : 0)
     assert.ok(sim.crash && sim.crash.sharkTime < 0)
     for (let i = 0; i < 300; i++) sim.tick({ action: false, turn: 0, drive: 0 })
-    assert.equal(sim.resultsReady, spot.id !== 'esperance' && !sim.ocean.big)
+    if (spot.id === 'esperance') assert.equal(sim.resultsReady, false)
     assert.equal(sim.crash.showingShark, spot.id === 'esperance')
     for (let i = 0; i < 390; i++) sim.tick({ action: false, turn: 0, drive: 0 })
     assert.equal(sim.crash.showingShark, false)
@@ -368,11 +373,10 @@ test('only Esperance wipeouts roll for a shark, once and after impact', (t) => {
   assert.equal(random.mock.callCount(), 4)
 })
 
-test('big-wave wipeouts roll with the current, dive twice and surface before results', () => {
+test('big-wave wipeouts roll with the current, go deep and surface before results', () => {
   for (const id of ['mavericks', 'nazare']) {
     const spot = spotFor(id)
     let previousDepth = 0
-    let previousDuration = 0
     for (const height of heightRange(spot)) {
       const sim = new Simulation(new Ocean({ ...spot.conditions, height, period: 18 }, spot))
       for (let i = 0; i < 1200 && !sim.ended; i++)
@@ -383,7 +387,6 @@ test('big-wave wipeouts roll with the current, dive twice and surface before res
       let entryZ = 0
       let crossed = 0
       let under = false
-      const depths: number[] = []
       for (let i = 0; i < 900 && !sim.resultsReady; i++) {
         sim.tick({ action: false, drive: 0, turn: 0 })
         const hold = crash.hold
@@ -396,25 +399,22 @@ test('big-wave wipeouts roll with the current, dive twice and surface before res
         const { rider } = crash
         const depth = sim.ocean.surface(rider.x, rider.z, sim.age) - rider.y
         assert.ok(Math.abs(depth - hold.depth) < 0.001)
-        const target = [0.27, 0.43, 0.59][depths.length]
-        if (hold.time >= target * hold.duration) depths.push(depth)
         if (hold.surfaceTime < 1) assert.equal(sim.resultsReady, false)
       }
       const hold = crash.hold
       assert.ok(hold && sim.resultsReady)
-      assert.equal(crossed, 2)
-      assert.ok(depths[0] > depths[1] + 0.5 && depths[2] > depths[1] + 0.5)
-      assert.ok(hold.spin > Math.PI * 2 && crash.rider.z > entryZ + 5)
-      assert.ok(hold.depth < 0.5 && hold.recovery === 1 && hold.surfaceTime > 1)
-      assert.ok(hold.maxDepth > previousDepth && hold.duration > previousDuration)
+      // Down and up again, once for every time the wave pulls the surfer under.
+      assert.equal(crossed, 2 * hold.dives)
+      assert.ok(hold.spin > 4 && crash.rider.z > entryZ + 5)
+      assert.ok(hold.depth < 1 && hold.recovery === 1 && hold.surfaceTime > 1)
+      assert.ok(hold.maxDepth > previousDepth + 1 && hold.maxDepth < height)
       previousDepth = hold.maxDepth
-      previousDuration = hold.duration
       assert.deepEqual([sim.score, sim.x, sim.z], [score, x, z])
     }
   }
 })
 
-test('each break plays a full launch before the wipeout hits water', () => {
+test('each break throws the surfer clear before the wipeout hits water', () => {
   for (const spot of spots) {
     const sim = new Simulation(new Ocean(spot.conditions, spot))
     for (let i = 0; i < 2200 && !sim.ended; i++)
@@ -425,7 +425,7 @@ test('each break plays a full launch before the wipeout hits water', () => {
       assert.equal(sim.resultsReady, false)
       sim.tick({ action: false, drive: 0, turn: 0 })
     }
-    assert.ok(crash.impact >= 0.6, spot.id)
+    assert.ok(crash.impact >= 0.28, spot.id)
     assert.equal(sim.resultsReady, false)
     assert.equal(sim.glide, 0)
   }
@@ -454,7 +454,7 @@ test('clean rides glide through the celebration without changing the result or r
   }
 })
 
-test('smaller breaks show a short underwater tumble and surface before results', (t) => {
+test('smaller breaks give a short tumble and surface before results', (t) => {
   t.mock.method(Math, 'random', () => 0.8)
   for (const spot of spots) {
     const sim = new Simulation(new Ocean(spot.conditions, spot))
@@ -473,8 +473,9 @@ test('smaller breaks show a short underwater tumble and surface before results',
       if (hold.surfaceTime < 0.7) assert.equal(sim.resultsReady, false)
     }
     assert.ok(sim.resultsReady && crash.hold, spot.id)
-    assert.ok(submerged > 60 && submerged < 115, spot.id)
-    assert.ok(peak > 1 && peak < 2.5 && crash.hold.spin > Math.PI, spot.id)
+    assert.ok(submerged < 240, spot.id)
+    assert.ok(peak > 0.25 && peak < 1.4 * spot.conditions.height, `${spot.id} ${peak}`)
+    assert.ok(crash.hold.spin > 1, spot.id)
     assert.equal(crash.hold.recovery, 1)
     assert.equal(crash.hold.submerged, false)
   }

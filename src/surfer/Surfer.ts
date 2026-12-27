@@ -1,10 +1,13 @@
 import * as T from 'three'
 import type { Simulation, RideFrame } from '../engine/Simulation'
 import type { Spot } from '../locations/cloud9'
-import type { HoldDown, Wipeout } from '../engine/Wipeout'
+import type { Wipeout } from '../engine/Wipeout'
+import { at, Body, rest as shape, sides, type Vec } from '../engine/Body'
 import { smooth } from '../ocean/wave'
+import { looks } from './look'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 const V = T.Vector3
+type V3 = T.Vector3
 type Motion = Pick<
   RideFrame,
   | 'time'
@@ -23,6 +26,12 @@ type Motion = Pick<
   | 'tuck'
   | 'rebound'
   | 'glide'
+  | 'leanX'
+  | 'leanY'
+  | 'leanZ'
+  | 'swingX'
+  | 'swingY'
+  | 'swingZ'
 >
 type Ring = [number, number, number, number?, number?]
 
@@ -166,11 +175,10 @@ function leash() {
   }
 }
 // Independent bind-space pivots let the feet stay planted as the rider compresses.
-function rider(mesh: T.SkinnedMesh, difficulty: Spot['difficulty']) {
+function rider(joints: T.Bone[], difficulty: Spot['difficulty']) {
   const longboard = difficulty === 'Beginner'
   const beach = difficulty === 'Intermediate'
   const reef = difficulty === 'Advanced' || difficulty === 'Expert'
-  const joints = mesh.skeleton.bones
   const rest = joints.map((b) => b.position.clone())
   const offset = (from: number, to: number) => rest[to].clone().sub(rest[from])
   function attach(from: number, to: number) {
@@ -186,27 +194,6 @@ function rider(mesh: T.SkinnedMesh, difficulty: Spot['difficulty']) {
     joints[i + 1].position.copy(end)
   }
 
-  // Short, windswept hair, in head-local coordinates.
-  const hair = loft(
-    joints[2],
-    0x211912,
-    [
-      [0.084, 0.048, 0.035, 0, -0.027],
-      [0.117, 0.078, 0.068, 0, -0.004],
-      [0.157, 0.091, 0.098, 0, 0.016],
-      [0.181, 0.093, 0.111, 0, 0.041],
-      [0.212, 0.081, 0.098, -0.009, 0.038],
-      [0.241, 0.051, 0.058, -0.015, 0.027],
-      [0.254, 0, 0, -0.02, 0.018],
-    ],
-    32,
-  )
-  const locks = hair.geometry.attributes.position
-  for (let i = 0; i < locks.count; i++) {
-    const wave = Math.sin(i * 3.71) * 0.003 + Math.sin(i * 0.78) * 0.002
-    locks.setY(i, locks.getY(i) + wave)
-  }
-  hair.geometry.computeVertexNormals()
   // Solve either limb in board space. The pole chooses where the elbow
   // or knee points while the hand or foot is in contact with the deck.
   function reach(i: number, end: T.Vector3, pole: T.Vector3, base: T.Quaternion) {
@@ -229,10 +216,10 @@ function rider(mesh: T.SkinnedMesh, difficulty: Spot['difficulty']) {
     aim(i, mid, base)
     aim(i + 1, end.copy(start).addScaledVector(span, length), base)
   }
-  return (m: Motion, hand: number, fall: number, hold?: HoldDown, seed = 0) => {
+  return (m: Motion, hand: number) => {
     const { time: t, duration: d } = m
     const press = smooth(0, 0.23, d)
-    const stand = hold ? 1 : smooth(0.12, 0.5, d)
+    const stand = smooth(0.12, 0.5, d)
     const rise = smooth(0.38, 0.81, d)
     const cheer = smooth(0.11, 0.74, m.glide) - 0.4 * smooth(1.93, 2.7, m.glide)
     const punch = longboard ? 0 : smooth(0.8, 1.11, m.glide) - smooth(1.11, 1.41, m.glide)
@@ -246,7 +233,7 @@ function rider(mesh: T.SkinnedMesh, difficulty: Spot['difficulty']) {
       0.13 * (punch + second)
     // Board space: +Z nose, +X toes. Let the shoulders unwind before
     // the loaded rail releases. The spine compensates for the slope.
-    const active = (1 - fall) * stand
+    const active = stand
     const pressure = m.bottomLoad * active
     const edge = hand * m.carve * active
     const look = hand * m.twist * active
@@ -259,9 +246,6 @@ function rider(mesh: T.SkinnedMesh, difficulty: Spot['difficulty']) {
     const drive = m.extension * active * (1 - 0.46 * tuck)
     const balance = m.bank * 0.64 * active + edge * 0.39 + 0.14 * look + hand * 0.34 * pressure
     const strokeRoll = 0.115 * m.paddling * Math.sin(m.stroke) * (1 - press)
-    const strokeTime = hold?.time ?? 0
-    const swimming = hold?.recovery ?? 0
-    const drift = smooth(0, 0.5, strokeTime)
     const hip = joints[0]
     hip.position.set(
       (-0.052 - 0.09 * bend + 0.29 * balance - 0.047 * tuck) * stand,
@@ -272,6 +256,10 @@ function rider(mesh: T.SkinnedMesh, difficulty: Spot['difficulty']) {
         0.11 * press +
         stand * (0.133 * trim + 0.043 * drive - 0.035 * coil + 0.09 * m.pitch + 0.046 * tuck),
     )
+    // The board moves first and the weight above it follows.
+    hip.position.x += m.leanX
+    hip.position.y += m.leanY
+    hip.position.z += m.leanZ
     // Let the knees absorb the extra reach on a steep, upright ride-out.
     if (m.glide > 0) hip.position.y -= cheer * (0.028 + 0.074 * Math.abs(m.pitch))
     hip.rotation.set(
@@ -281,7 +269,7 @@ function rider(mesh: T.SkinnedMesh, difficulty: Spot['difficulty']) {
       'YXZ',
     )
     // Lower the pelvis before either planted leg would have to stretch.
-    if (stand === 1 && !fall) {
+    if (stand === 1) {
       for (const side of [1, -1]) {
         const leg = side === 1 ? 3 : 9
         const socket = offset(0, leg).applyQuaternion(hip.quaternion)
@@ -305,16 +293,17 @@ function rider(mesh: T.SkinnedMesh, difficulty: Spot['difficulty']) {
           0.19 * m.pitch +
           0.13 * tuck +
           0.24 * pressure) *
-          stand,
+          stand -
+        0.9 * m.leanY,
       (0.85 + 0.48 * look - 0.17 * edge - 0.21 * cheer - 0.27 * tuck) * stand,
-      strokeRoll - balance * stand + 0.08 * wave - 0.1 * second,
+      strokeRoll - balance * stand + 0.08 * wave - 0.1 * second - 1.1 * m.leanX,
       'ZYX',
     )
     attach(1, 2)
     joints[2].rotation.set(
       0.37 * (1 - stand) + (0.08 + 0.35 * m.pitch + 0.11 * bend - 0.31 * cheer + 0.13 * punch) * stand,
       (0.09 + 0.73 * look - 0.12 * edge + 0.15 * wave + hand * 0.14 * tuck) * stand,
-      -0.68 * m.bank * stand * (1 - fall),
+      -0.68 * m.bank * stand + 0.5 * m.leanX,
       'ZXY',
     )
 
@@ -327,19 +316,6 @@ function rider(mesh: T.SkinnedMesh, difficulty: Spot['difficulty']) {
         new V(-s * 0.028, 0.11, -s * 0.344 - 0.067),
         plant,
       )
-      // Arms and legs trail the spin of the body, never the same way twice.
-      const flail = (n: number) => fall * Math.sin(t * (5.1 + 2.4 * seed) + seed * 40 + s * 1.9 + n)
-      if (fall)
-        ankle.lerp(
-          new V(
-            s * 0.25 + 0.09 * flail(0),
-            0.32 + s * 0.14 * (1 - 2 * seed) + 0.13 * flail(1.7),
-            s * 0.41 - 0.18 + 0.15 * flail(3.1),
-          ),
-          fall,
-        )
-      const sweep = Math.sin(strokeTime * 5.3 + s * 1.6)
-      if (hold) ankle.lerp(new V(0.26 * s, 0.33 + 0.19 * sweep, 0.34 * s - 0.14 + 0.12 * sweep), drift)
       const kneeDir = new V(0.18, -1, 0).lerp(
         new V(
           0.94,
@@ -409,17 +385,9 @@ function rider(mesh: T.SkinnedMesh, difficulty: Spot['difficulty']) {
         }
         armReach.lerp(reachUp.add(shoulder), raise)
       }
-      wrist
-        .lerp(armReach, smooth(0.22, 0.56, d))
-        .lerp(
-          new V(
-            0.4 * s + 0.07 * flail(2.2),
-            0.17 + 0.19 * s * (1 - 2 * seed) + 0.2 * drift * sweep + 0.15 * flail(0.6),
-            -0.21 * s + 0.23 * drift * sweep + 0.17 * flail(4),
-          ).add(shoulder),
-          fall,
-        )
-        .lerp(new V(0.38 * s, -0.19 + 0.14 * sweep, 0.29 * sweep).add(shoulder), swimming)
+      // Arms are loose. They trail behind whatever the hips just did.
+      armReach.add(new V(m.swingX, m.swingY, m.swingZ))
+      wrist.lerp(armReach, smooth(0.22, 0.56, d))
       const pole = new V(0.68 * s, 0.42, -0.82).lerp(
         new V(s * 0.65, -0.75, front ? -0.78 : -0.94),
         stand,
@@ -427,6 +395,83 @@ function rider(mesh: T.SkinnedMesh, difficulty: Spot['difficulty']) {
       if (m.glide > 0) pole.lerp(new V(s * 0.65, -0.38, -s * 0.82), smooth(0.1, 0.58, m.glide))
       reach(arm, wrist, pole, joints[1].quaternion)
       joints[arm + 2].quaternion.copy(joints[arm + 1].quaternion)
+    }
+  }
+}
+
+// Hang the skin on the points of a loose body. Hips and chest take their turn
+// from three points each, and every limb from the way its joint folds.
+function limp(joints: T.Bone[]) {
+  const rest = joints.map((b) => b.position.clone())
+  const v = (p: Vec) => new V(...p)
+  const between = (a: Vec, b: Vec) => v(b).sub(v(a))
+  const basis = (axes: [Vec, Vec, Vec]) =>
+    new T.Quaternion().setFromRotationMatrix(
+      new T.Matrix4().makeBasis(...(axes.map(v) as [V3, V3, V3])),
+    )
+  const still = new Body()
+  const settled = {
+    pelvis: basis(still.frame('pelvis')).invert(),
+    chest: basis(still.frame('chest')).invert(),
+  }
+  const middle = v(shape[at.hipL]).add(v(shape[at.hipR])).multiplyScalar(0.5)
+  const toHips = middle.sub(rest[0])
+  // Swing a bone from where its parent holds it onto a new direction.
+  const swing = (base: T.Quaternion, axis: T.Vector3, dir: T.Vector3) =>
+    new T.Quaternion()
+      .setFromUnitVectors(axis.clone().normalize().applyQuaternion(base), dir.clone().normalize())
+      .multiply(base)
+  return (body: Body, p: Vec[], origin: T.Vector3) => {
+    const set = (i: number, point: Vec, q: T.Quaternion) => {
+      joints[i].position.copy(v(point)).sub(origin)
+      joints[i].quaternion.copy(q)
+    }
+    const pelvis = basis(body.frame('pelvis', p)).multiply(settled.pelvis)
+    const chest = basis(body.frame('chest', p)).multiply(settled.chest)
+    const hips = v(p[at.hipL]).add(v(p[at.hipR])).multiplyScalar(0.5)
+    hips.sub(toHips.clone().applyQuaternion(pelvis))
+    set(0, [hips.x, hips.y, hips.z], pelvis)
+    set(1, p[at.spine], chest)
+    set(
+      2,
+      p[at.neck],
+      swing(chest, between(shape[at.neck], shape[at.head]), between(p[at.neck], p[at.head])),
+    )
+    for (const s of sides) {
+      const leg = [`hip${s}`, `knee${s}`, `ankle${s}`, `toe${s}`] as const
+      const arm = [`shoulder${s}`, `elbow${s}`, `hand${s}`] as const
+      for (const [chain, first, base] of [
+        [leg, s === 'L' ? 3 : 9, pelvis],
+        [arm, s === 'L' ? 6 : 12, chest],
+      ] as const) {
+        const a = at[chain[0]],
+          b = at[chain[1]],
+          c = at[chain[2]]
+        const upper = between(p[a], p[b]),
+          lower = between(p[b], p[c])
+        const top = between(shape[a], shape[b]),
+          bottom = between(shape[b], shape[c])
+        const q = swing(base, top, upper)
+        // Roll the limb so that it folds about its own hinge.
+        const dir = upper.clone().normalize()
+        const fold = new V().crossVectors(upper, lower).divideScalar(upper.length() * lower.length())
+        const hinge = chain === leg ? new V(1, 0, 0) : new V().crossVectors(top, bottom)
+        hinge.applyQuaternion(q)
+        hinge.addScaledVector(dir, -hinge.dot(dir)).normalize()
+        const roll = Math.atan2(new V().crossVectors(hinge, fold).dot(dir), hinge.dot(fold))
+        const sure = smooth(0.12, 0.45, fold.length())
+        q.premultiply(
+          new T.Quaternion().setFromAxisAngle(dir, T.MathUtils.clamp(roll, -1.5, 1.5) * sure),
+        )
+        const end = swing(q, bottom, lower)
+        set(first, p[a], q)
+        set(first + 1, p[b], end)
+        if (chain === arm) set(first + 2, p[c], end)
+        else {
+          const toe = at[leg[3]]
+          set(first + 2, p[c], swing(end, between(shape[c], shape[toe]), between(p[c], p[toe])))
+        }
+      }
     }
   }
 }
@@ -439,72 +484,45 @@ export class Surfer extends T.Group {
   private plug = new V()
   private animate?: ReturnType<typeof rider>
   private bones?: T.Bone[]
+  private loose?: ReturnType<typeof limp>
+  // How the riding pose differed from the loose body when the fall began.
+  private falling?: { crash: Wipeout; gap: { p: T.Vector3; q: T.Quaternion }[] }
   readonly ready: Promise<void>
   constructor(signal: AbortSignal, difficulty: Spot['difficulty']) {
     super()
     this.add(this.body, this.deck, this.cord.mesh)
     this.ready = new GLTFLoader().loadAsync('/rider.glb').then(({ scene }) => {
-      const mesh = scene.getObjectByName('Rider') as T.SkinnedMesh
-      ;(mesh.material as T.Material).dispose()
+      type Part = T.SkinnedMesh<T.BufferGeometry, T.MeshStandardMaterial>
+      const parts: Part[] = []
+      scene.traverse((o) => {
+        if (o instanceof T.SkinnedMesh) parts.push(o as Part)
+      })
       if (signal.aborted) {
-        mesh.geometry.dispose()
+        for (const { geometry, material } of parts) {
+          geometry.dispose()
+          material.map?.dispose()
+          material.dispose()
+        }
         return
       }
-      const suit = new T.MeshStandardMaterial({
-        vertexColors: true,
-        roughness: 0.42,
-        side: T.DoubleSide,
-      })
-      // Pattern the neoprene in the rest pose so panels flex with the skeleton.
-      suit.onBeforeCompile = (shader) => {
-        shader.vertexShader =
-          'varying vec3 pattern;\n' +
-          shader.vertexShader.replace(
-            '#include <begin_vertex>',
-            '#include <begin_vertex>\n pattern=position;',
-          )
-        shader.fragmentShader =
-          'varying vec3 pattern;\n' +
-          shader.fragmentShader
-            .replace(
-              '#include <color_fragment>',
-              `#include <color_fragment>
-          if(diffuseColor.b>diffuseColor.r) {
-            vec3 p=vec3(abs(pattern.x),pattern.yz);
-            float shoulder=p.y+.63*p.x;
-            vec3 fabric=mix(vec3(.004,.009,.016),vec3(.012,.083,.12),smoothstep(.605,.61,shoulder));
-            if(p.x>.29 && p.y>.25){
-              float band=p.y-.72*p.x;
-              if(abs(band-.17)<.031 || abs(band-.116)<.006)fabric=vec3(.98,.085,.013);
-            }
-            if(p.z<0. && p.x<.008 && p.y>.25) fabric=vec3(.003);
-            if(p.y<-.09 && p.y>-.148)fabric=vec3(.94,.08,.01);
-            diffuseColor.rgb=fabric;
-          }`,
-            )
-            .replace(
-              '#include <opaque_fragment>',
-              `
-          float rim=pow(1.-max(0.,dot(normal,normalize(vViewPosition))),3.);
-          outgoingLight+=vec3(.09,.14,.18)*rim+diffuseColor.rgb*.14;
-          #include <opaque_fragment>`,
-            )
+      for (const part of parts) {
+        looks[part.material.name](part.material)
+        part.castShadow = part.receiveShadow = true
+        part.frustumCulled = false
       }
-      mesh.material = suit
-      mesh.castShadow = mesh.receiveShadow = true
-      mesh.frustumCulled = false
+      const { bones } = parts[0].skeleton
       this.body.add(scene)
-      this.animate = rider(mesh, difficulty)
-      this.bones = mesh.skeleton.bones
+      this.animate = rider(bones, difficulty)
+      this.bones = bones
+      this.loose = limp(bones)
     })
   }
-  pose(m: Motion, hand: number, fall = 0, hold?: HoldDown, seed = 0) {
-    this.body.position.set(0, 0, 0)
-    this.body.rotation.set(0, 0, 0)
+  pose(m: Motion, hand: number) {
     this.deck.position.set(0, 0, 0)
     this.deck.rotation.set(0, 0, 0)
-    this.animate?.(m, hand, fall, hold, seed)
-    if (!fall) this.trailLeash(m.time)
+    this.falling = undefined
+    this.animate?.(m, hand)
+    this.trailLeash(m.time)
   }
   // Both ends of the leash in the space of this group.
   private leashEnds() {
@@ -530,72 +548,42 @@ export class Surfer extends T.Group {
       b,
     ])
   }
-  private stretchLeash(crash: Wipeout) {
-    this.leashEnds()
-    const { ankle: a, plug } = this
-    const { elapsed: t, seed } = crash
-    const b = plug
-    if (crash.snapped && t > 0.45) {
-      // Leave the broken end trailing from the ankle.
-      b.set(Math.sin(t * 3 + seed * 9) * 0.5, -0.5 - 0.2 * Math.sin(t * 4), -0.7).add(a)
-    }
-    const slack = Math.max(0, crash.leash - a.distanceTo(b))
-    const points = [a]
-    for (const k of [0.25, 0.5, 0.75]) {
-      const belly = Math.sin(Math.PI * k) * slack * 0.42
-      const whip = belly * Math.sin(t * 6.2 + k * 7 + seed * 20)
-      points.push(
-        new V(whip, -0.55 * belly + 0.4 * whip, belly * Math.cos(t * 4.1 + k * 5)).add(
-          a.clone().lerp(b, k),
-        ),
-      )
-    }
-    this.cord.draw([...points, b])
-  }
+  // Follow the loose body, board and leash wherever the water takes them.
   tumble(s: Simulation, crash: Wipeout) {
-    const { rider, board, elapsed: t, skip, side, tumble, deck } = crash
-    const { hold } = crash
-    this.pose(s, s.ocean.spot.hand, Math.max(0.001, smooth(0, 0.25, t)), hold, crash.seed)
+    const { rider, plank, body } = crash
+    if (this.falling?.crash !== crash) this.letGo(s, crash)
     this.position.set(rider.x, rider.y, rider.z)
     this.rotation.set(0, 0, 0)
-    // Rotate about the hips instead of swinging the whole rider by the ankles.
-    this.body.rotation.set(
-      -s.pitch + t * tumble.pitch,
-      s.yaw + side * t * tumble.yaw,
-      s.bank + side * t * tumble.roll,
-      'YXZ',
-    )
-    if (hold) {
-      // Keep the entry orientation, then roll with the whitewater before
-      // bringing the head upright. Use a quaternion to avoid an extra spin.
-      const { spin, recovery, time } = hold
-      this.body.rotation.set(
-        -s.pitch + crash.impact * tumble.pitch + spin * (0.55 + 0.52 * crash.seed),
-        s.yaw +
-          side * (crash.impact * tumble.yaw + 0.92 * Math.sin(spin * (0.45 + 0.36 * hold.luck[0]))),
-        s.bank + side * (crash.impact * tumble.roll + spin * (0.98 - 0.6 * crash.seed)),
-        'YXZ',
-      )
-      const upright = new T.Quaternion().setFromEuler(
-        new T.Euler(
-          -0.19 + 0.06 * Math.cos(time * 4),
-          -0.48 * side + 0.9 * (hold.luck[1] - 0.5),
-          0.08 * Math.sin(time * 3),
-          'YXZ',
-        ),
-      )
-      this.body.quaternion.slerp(upright, recovery)
+    this.deck.position.set(...plank.p).sub(this.position)
+    this.deck.quaternion.set(...plank.turn)
+    this.cord.mesh.visible = !!this.bones
+    this.cord.draw(crash.cord.p.map((p) => new V(...p).sub(this.position)))
+    if (!this.bones || !this.loose) return
+    this.loose(body, body.p, this.position)
+    // Ease out of the riding pose instead of snapping to the loose one.
+    const keep = 1 - smooth(0, 0.26, crash.elapsed)
+    if (!keep || !this.falling) return
+    const hips = this.bones[0].quaternion.clone()
+    for (const [i, { p, q }] of this.falling.gap.entries()) {
+      const b = this.bones[i]
+      b.position.add(p.clone().multiplyScalar(keep).applyQuaternion(hips))
+      b.quaternion.multiply(new T.Quaternion().slerp(q, keep))
     }
-    this.body.position.set(0, -0.8, 0).applyQuaternion(this.body.quaternion)
-    this.deck.position.set(board.x, board.y, board.z).sub(this.position)
-    const spin = skip < 0 ? t : skip + 0.28 * (1 - Math.exp(-4 * (t - skip)))
-    const airborne = skip < 0 ? 1 : 1 - smooth(0, 0.63, t - skip)
-    this.deck.rotation.set(
-      (-s.pitch + deck.pitch * spin) * airborne,
-      s.yaw + side * spin * deck.yaw,
-      (s.bank + side * spin * deck.roll) * airborne,
-      'YXZ',
-    )
-    this.stretchLeash(crash)
+  }
+  private letGo(s: Simulation, crash: Wipeout) {
+    if (!this.bones || !this.loose) return
+    this.pose(s, s.ocean.spot.hand)
+    const turn = new T.Quaternion().setFromEuler(new T.Euler(-s.pitch, s.yaw, s.bank, 'YXZ'))
+    const riding = this.bones.map((b) => ({
+      p: b.position.clone().applyQuaternion(turn),
+      q: turn.clone().multiply(b.quaternion),
+    }))
+    this.loose(crash.body, crash.start, new V(s.x, s.y, s.z))
+    const hips = this.bones[0].quaternion.clone().invert()
+    const gap = this.bones.map((b, i) => ({
+      p: riding[i].p.sub(b.position).applyQuaternion(hips),
+      q: b.quaternion.clone().invert().multiply(riding[i].q),
+    }))
+    this.falling = { crash, gap }
   }
 }

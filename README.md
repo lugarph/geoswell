@@ -20,7 +20,9 @@ Try the [Nazaré flyover with an 18 m face](https://geoswell.vercel.app/?spot=na
 
 In **Free Surf**, **Largest set** selects an 18-second swell with a [23.1 m face at Mavericks](https://geoswell.vercel.app/?spot=mavericks&mode=Free+Surf&height=23.1&period=18) or a [30 m face at Nazaré](https://geoswell.vercel.app/?spot=nazare&mode=Free+Surf&height=30&period=18). The game uses the [reported Mavericks measurement](https://www.surfer.com/news/alo-slebir-mavericks-official-wave-measurement) and rounds up a [preliminary 29.15 m Nazaré estimate](https://www.nazarequalifica.pt/index.php/en/noticias/praia-do-norte-em-destaque-em-quatro-trofeus-nos-premios-big-wave-challenge-2026). These settings are illustrative. The lip pitches forward and falls into the trough, sending a foam front across the face.
 
-Every wipeout shows the surfer and board separating before impact. No two are the same. The cause of the fall sets its style, then the spin, splash, hold-down and camera vary. A leash keeps the board nearby, though it sometimes snaps, mostly in big surf. Smaller waves send you through a short underwater roll before you resurface. A clean finish takes you past the camera with a wave on beginner breaks, a double arm pump on intermediate breaks, or an arms-wide glide out of a barrel on advanced and expert breaks. Both sequences leave your score and retry position at the end of the scored ride.
+Every wipeout is simulated, not animated. The surfer is a jointed body with weight, buoyancy and muscles, the board is a loose rigid plank, and a real leash ties them together. What ended the ride decides the first push. After that the falling lip, the rolling foam and the current under the wave do the rest, so no two falls are the same. Bigger waves hold you deeper and for longer, can pull you under twice, and sometimes snap the leash. The water around the surfer reacts too, with wakes, rings and foam wherever the board or body touches it.
+
+A clean finish takes you past the camera with a wave on beginner breaks, a double arm pump on intermediate breaks, or an arms-wide glide out of a barrel on advanced and expert breaks. Both sequences leave your score and retry position at the end of the scored ride.
 
 Sharks appear only at Esperance. Each wipeout there has a one-in-four chance of a brief underwater sighting. This visual effect has no impact on the score or retry position.
 
@@ -141,6 +143,8 @@ The spots test checks each pin in both map views, searches by alternate names an
 | Module | Responsibility |
 |---|---|
 | src/engine/Simulation.ts | Fixed 90 Hz simulation, eligibility, board dynamics, scoring, ride lifecycle. No DOM or rendering dependency |
+| src/engine/Wipeout.ts, Body.ts, LooseBoard.ts, Flow.ts | Falls: jointed body, loose board, leash and the water velocity that moves them |
+| src/engine/Balance.ts, Splash.ts | How the riding body sways, and how the board and body disturb the water |
 | src/ocean | Cross-section sampling, mesh resolution, shaders, procedural ripples and spray |
 | src/locations and src/terrain | Spot parameters, baked geographical grids, beach, boardwalk and instanced vegetation |
 | src/weather | Provider requests, local face estimate, session parsing and deterministic challenge |
@@ -149,7 +153,7 @@ The spots test checks each pin in both map views, searches by alternate names an
 | src/engine/Game.ts | Browser adapter, pointer handling, fixed-step accumulator and scene lifetime |
 | src/ui | React menus, touch input, controls and HUD |
 
-The browser app requires no Python installation. Regeneration of the checked-in terrain uses NumPy, SciPy, Shapely 2, Pillow, requests and a local OSM extract. Run `python3 scripts/coast.py path/to/map.osm` from the root. For Seminyak run `python3 scripts/seminyak.py path/to/north.osm path/to/south.osm`. For the other thirteen, run `python3 scripts/breaks.py path/to/extracts`. Append a spot ID to rebuild only that break. The first two scripts expect the specific way IDs documented in [REFERENCES.md](REFERENCES.md). `python3 scripts/surface.py` regenerates the packed water detail texture.
+The browser app requires no Python installation. Regeneration of the checked-in terrain uses NumPy, SciPy, Shapely 2, Pillow, requests and a local OSM extract. Run `python3 scripts/coast.py path/to/map.osm` from the root. For Seminyak run `python3 scripts/seminyak.py path/to/north.osm path/to/south.osm`. For the other thirteen, run `python3 scripts/breaks.py path/to/extracts`. Append a spot ID to rebuild only that break. The first two scripts expect the specific way IDs documented in [REFERENCES.md](REFERENCES.md). `python3 scripts/surface.py` regenerates the packed water detail texture. `python3 scripts/rider.py path/to/data path/to/assets` rebuilds the surfer from the MakeHuman files listed at the top of that script.
 
 [Product scope](SPEC.md) · [Implementation and limitations](PROGRESS.md) · [Sources and licenses](REFERENCES.md)
 

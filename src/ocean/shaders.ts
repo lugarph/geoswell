@@ -30,6 +30,21 @@ vec3 atmosphere(vec3 dir){
  return sunsetBeach*warmth()*vec3(1.,.78,.41)*smoothstep(.99973,.99993,sun)+mix(s,dusk,warmth())+glow;
 }
 `
+// Small waves around the surfer: slope in xy, height in z, foam in w.
+const patchGLSL = `
+uniform sampler2D ripples;
+uniform vec4 stirBox;
+vec4 stirred(vec3 p,float level){
+ vec2 q=(p.xz-stirBox.xy)/stirBox.z;
+ vec2 rim=min(q,1.-q);
+ float inside=stirBox.w*smoothstep(.02,.14,min(rim.x,rim.y));
+ // Only the sheet of water the surfer is on, not the lip above it.
+ inside*=1.-smoothstep(1.1,2.1,abs(p.y-level)/max(1.,.27*height));
+ if(inside<=0.)return vec4(0.);
+ vec4 s=texture2D(ripples,q+.5/128.);
+ return vec4((s.xy-.50196)*2.4,(s.z-.50196)*.9,s.w)*inside;
+}
+`
 export const waveInputs = `
 uniform vec4 breakShape;
 uniform float closeoutDistance;
@@ -101,9 +116,10 @@ export const sectionGLSL = `
 `
 export const vertex =
   waveInputs +
+  patchGLSL +
   `
 #include <shadowmap_pars_vertex>
-uniform float coastType,focus;
+uniform float coastType,focus;uniform vec3 board;
 void main(){
  // Sheets are flat where they meet, so each can slide along the coast.
  float x=position.x+(offset==0. ? focus : bank);
@@ -200,7 +216,9 @@ void main(){
    p.y*=activeWave;
    wave*=activeWave;
  }
- pos=vec3(x,p.y+wave,z);slope=mix(profileSlope.zw,profileSlope.xy,fold);
+ pos=vec3(x,p.y+wave,z);
+ if(offset==0.)pos.y+=stirred(pos,board.y).z;
+ slope=mix(profileSlope.zw,profileSlope.xy,fold);
  local=vec3(x,mix(z,arc*width+crest,(1.-seam)*fold),p.y);
  info=vec4(fold*(1.-seam),edge,froth,p.y/max(h,.1));
  #if defined(USE_SHADOWMAP) && NUM_DIR_LIGHT_SHADOWS > 0
@@ -227,6 +245,9 @@ uniform float coastType;
 uniform float height,time,age,speed,chop,quality,beach;uniform vec3 board;
 uniform vec2 course,hull;
 uniform vec4 track[10];
+` +
+  patchGLSL +
+  `
 uniform float impactAge,resurface;
 varying float lipEdge;
 varying vec3 pos,local;varying vec2 slope;
@@ -304,6 +325,8 @@ void main(){
  vec2 threads=texture2D(detail,vec2(pos.x*.61,uv.y*.095-time*.073)+.025*a.rg).rg-.5;
  perturb+=threads*.27*face;
  n=normalize(n+vec3(perturb.x,perturb.y*abs(n.z),perturb.y)*clamp(chop,.6,1.6));
+ vec4 stir=stirred(pos,board.y);
+ n=normalize(n-vec3(stir.x,0.,stir.y)*.85);
  float facing=clamp(dot(n,V),0.,1.);
  vec3 r=reflect(-V,n);
  float fresnel=.042+.91*pow(1.-facing,4.1);
@@ -465,6 +488,8 @@ void main(){
    float froth=1.-smoothstep(.3*radius,radius,ring);
    foam+=min(1.,spray*.63+froth)*smoothstep(.25,.7,lace*.62+turbulence*.67)*(1.-smoothstep(.43,1.5,impactAge));
  }
+ // Foam that the board and the body beat into the water, torn up as it fades.
+ foam+=smoothstep(.16,.86,stir.w+.62*(lace-.42)+.34*(turbulence-.5))*(.55+.5*smoothstep(.1,.6,stir.w));
  vec3 bubbles=mix(vec3(.29,.51,.56),vec3(1.06,1.09,1.09),.34*light+.49*turbulence+.36*lace);
  float cap=0.;
  if(height>6.) {

@@ -17,6 +17,9 @@ export class Rig {
   zoom = 1
   private follow?: T.Vector3
   private roll = 0
+  // Extra height to see over a wave during a fall, and when it was last set.
+  private clear = 0
+  private watched = 0
   view = 'Chase'
   scenic = false
   lookout(spot: Spot) {
@@ -122,7 +125,8 @@ export class Rig {
       )
       return
     }
-    if (hold && hold.recovery > 0) {
+    // Come in close once the wave has gone through, not while it folds over.
+    if (hold && hold.recovery > 0 && s.ocean.section(rider.x, s.age).roll < 0.2) {
       const breathe = smooth(-0.22, 1.2, hold.surfaceTime)
       const aim = new V(rider.x, surface + 0.21, rider.z)
       const eye = aim.clone().add(new V(0.63, 0.41 + 0.72 * breathe, 2.24 + 0.94 * breathe))
@@ -150,7 +154,22 @@ export class Rig {
       )
     eye.z += hollow * (s.ocean.section(eye.x, s.age).crest - wave.crest)
     eye.y += smooth(0.16, 0.78, t) * smooth(0.45, 0.88, s.ocean.curl) * Math.min(4, s.ocean.c.height)
-    eye.y = Math.max(eye.y, s.ocean.surface(eye.x, eye.z, s.age) + 0.48)
+    eye.y = Math.max(
+      eye.y,
+      s.ocean.surface(eye.x, eye.z, s.age) + 0.48 + (s.ocean.big ? 0.16 * s.ocean.c.height : 0),
+    )
+    // Look over a wall of water that comes between the lens and the surfer.
+    let rise = 0
+    for (const k of [0.3, 0.55, 0.8]) {
+      const p = eye.clone().lerp(aim, k)
+      rise = Math.max(rise, (s.ocean.surface(p.x, p.z, s.age) + 0.4 - p.y) / (1 - k))
+    }
+    const since = t - this.watched
+    this.watched = t
+    if (since < 0) this.clear = 0
+    else
+      this.clear += (Math.min(rise, 1.4 * s.ocean.c.height) - this.clear) * (1 - Math.exp(-5 * since))
+    eye.y += this.clear
     aim.y += shake * 0.16 * Math.sin(hit * 53)
     this.move(0, eye, aim, (this.cam.aspect < 1 ? 76 : 57) + shake * 3)
     this.cam.rotateZ(side * 0.075 * (1 - pull) + 0.035 * shake * Math.sin(hit * 36))

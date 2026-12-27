@@ -167,8 +167,8 @@ export class Whitewater extends T.Group {
     u.side.value = hold.side
     u.seed.value = hold.luck[2]
     const crossing = Math.abs(hold.lensDepthTime)
-    u.veil.value = 1.24 * (1 - smooth(0.012, 0.31, crossing))
-    this.wash.visible = crossing < 0.31
+    u.veil.value = 1.24 * (1 - smooth(0.01, 0.2, crossing))
+    this.wash.visible = crossing < 0.2
     this.below.visible = hold.submerged
     this.visible = this.wash.visible || this.below.visible
     this.fog.density = 0.124 + hold.force * 0.051

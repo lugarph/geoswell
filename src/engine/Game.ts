@@ -20,6 +20,7 @@ import { Whitewater } from '../rendering/Whitewater'
 import { SharkPass } from '../rendering/Shark'
 import { Impact } from '../rendering/Impact'
 import { Wake } from '../rendering/Wake'
+import { Splash } from './Splash'
 const display = { cap: 0 }
 export type Screen = 'flyover' | 'home' | 'explore' | 'play' | 'demo'
 export class Game {
@@ -35,6 +36,7 @@ export class Game {
   abort = new AbortController()
   surfer: Surfer
   wake = new Wake(this.water.detail)
+  private splash = new Splash()
   impact = new Impact(this.water.detail)
   controls = new Controls()
   private ears = new Ears()
@@ -198,6 +200,7 @@ export class Game {
     this.ears = new Ears()
     this.acc = 0
     this.wake.reset()
+    this.splash.reset()
     this.water.uniforms.session.value = Math.random() * 50
     const dusk = Math.max(0.44 * (1 - smooth(8, 11, c.hour)), smooth(13.8, 18.6, c.hour))
     this.sun.color.set(0xfff3df).lerp(new T.Color(0xffb582), dusk)
@@ -302,6 +305,12 @@ export class Game {
           paddling: 0,
           stroke: 0,
           compression: (o.curl > 0.72 ? 0.71 : 0.41) + 0.13 * Math.sin(t * 2.8),
+          leanX: 0,
+          leanY: 0,
+          leanZ: 0,
+          swingX: 0,
+          swingY: 0,
+          swingZ: 0,
         },
         hand,
       )
@@ -348,6 +357,8 @@ export class Game {
       if (this.screen === 'flyover') flyover(r, this.spot, this.flightTime, pos, aim, fov)
       else r.move(dt, pos, aim, fov)
     }
+    if (play) this.splash.update(o, s, frame)
+    this.water.disturb(this.splash.ripples, play ? 1 : 0)
     this.water.uniforms.resurface.value = s.crash?.hold?.surfaceTime ?? -10
     this.water.uniforms.impactAge.value = s.crash?.sinceImpact ?? -1
     this.water.uniforms.board.value.copy(g.position)
@@ -409,14 +420,14 @@ export class Game {
       const sunlight = this.sun.color.clone()
       this.scene.fog = this.whitewater.fog
       this.sun.color.set(0x53c6db)
-      this.water.visible = this.surfer.deck.visible = this.impact.visible = false
+      this.water.visible = this.impact.visible = false
       if (this.terrain) this.terrain.visible = false
       try {
         this.renderer.render(this.scene, this.rig.cam)
       } finally {
         this.scene.fog = fog
         this.sun.color.copy(sunlight)
-        this.water.visible = this.surfer.deck.visible = true
+        this.water.visible = true
         if (this.terrain) this.terrain.visible = true
       }
       return

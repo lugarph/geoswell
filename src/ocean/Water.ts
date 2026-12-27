@@ -6,6 +6,7 @@ import { profile, Ocean } from './wave'
 import { vertex, fragment, skyFn } from './shaders'
 import { column, meshFocus } from './columns'
 import { trackPixels } from '../rendering/pointSize'
+import type { Ripples } from './Ripples'
 function sheet(n: number, steps: number) {
   const g = new T.BufferGeometry()
   const rows = [7, 6.5, 6.001]
@@ -97,6 +98,9 @@ export class Water extends T.Group {
     course: { value: new T.Vector2() },
     track: { value: Array.from({ length: 10 }, () => new T.Vector4(0, 0, 0, 0)) },
     impactAge: { value: -1 },
+    ripples: { value: this.detail },
+    // Corner of the disturbed square, its width, and how much of it to show.
+    stirBox: { value: new T.Vector4(0, 0, 1, 0) },
     resurface: { value: -10 },
     board: { value: new T.Vector3() },
     // Length relative to a shortboard, then how much of it is on the water.
@@ -108,6 +112,7 @@ export class Water extends T.Group {
     quality: { value: 1 },
   }
   private spray: T.Points
+  private stirred?: T.DataTexture
   meshes: T.Mesh[] = []
   private columns = 1
   constructor() {
@@ -170,6 +175,17 @@ export class Water extends T.Group {
       this.add(m)
       this.meshes.push(m)
     }
+  }
+  // Hand the disturbed water around the surfer to the shader.
+  disturb(r: Ripples, show: number) {
+    if (this.stirred?.image.data !== r.data) {
+      this.stirred?.dispose()
+      this.stirred = new T.DataTexture(r.data, r.cells, r.cells, T.RGBAFormat)
+      this.stirred.magFilter = this.stirred.minFilter = T.LinearFilter
+      this.uniforms.ripples.value = this.stirred
+    }
+    if (show) this.stirred!.needsUpdate = true
+    this.uniforms.stirBox.value.set(r.x, r.z, r.size, show)
   }
   // Keep the finest part of the breaking wave around the surfer.
   follow(o: Ocean, x?: number) {
