@@ -171,3 +171,16 @@ BASE_URL=https://geoswell.vercel.app npm run test:demo
 ```
 
 Vercel Web Analytics counts visits without cookies. Each break is reported as its own page, such as `/surf/bondi`, with the map as `/` and the tutorial as `/lesson`. Local runs and automated tests are not counted.
+
+### Gameplay analytics
+
+Run `npm run analytics` for the last seven days or `npm run analytics -- 30` for the last 30. The report uses the signed-in Vercel CLI to access GeoSwell's private store. It also accepts a server-side `BLOB_READ_WRITE_TOKEN`. Keep this token out of Vite and the browser. The report window uses upload time.
+
+- A session is one page load with at least one surf attempt. Switching spots through the map keeps the same session. Reloading starts another. Use `sessionsWithTakeoff / surf.sessions` for the share of play sessions that caught a wave.
+- An attempt starts on entry to play. A takeoff requires reaching the ride phase. A retry starts a new attempt directly from play or results in the same mode. Wipeouts and clean finishes count as soon as the simulation resolves them. An incomplete attempt can still be in progress.
+- Play time includes paddling and riding while the simulation is running, including waiting for waves. Ride time starts at takeoff. Pauses, post-ride animations and lessons are excluded. The report counts lesson starts and completions separately.
+- A returning session means this browser first surfed on an earlier UTC day. Only the first date is saved locally. The report receives a yes/no flag, or unknown if storage is unavailable. Session keys are random and never reused across page loads. This estimates repeat play without counting unique people across days.
+
+Gameplay collection runs only on geoswell.vercel.app and skips WebDriver, Do Not Track and Global Privacy Control. The browser sends changed attempts once a minute, after 24 attempts, or when hidden or leaving. The report merges checkpoints for the same attempt. Offline exits and blocked requests can cause undercounting. Manual tests on the live site can count. There is no public read endpoint.
+
+The production function writes validated batches to private Vercel Blob storage with a 30-day expiry. Monitor [Blob usage](https://vercel.com/docs/vercel-blob/usage-and-pricing) as traffic grows. Each batch costs two advanced operations including expiry. Run `npm run build && npm run test:gameplay` to test the production build in Chrome with intercepted requests and no live writes.

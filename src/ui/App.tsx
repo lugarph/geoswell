@@ -43,6 +43,7 @@ import {
 import { BarrelCue, DropCue, PumpTiming, SurfControls } from './SurfControls'
 import { HowToPlay } from './HowToPlay'
 import { Game, type Screen } from '../engine/Game'
+import { gameplay } from '../gameplay'
 import { sound } from '../audio/Sound'
 import { type Spot, type Conditions } from '../locations/cloud9'
 import {
@@ -185,7 +186,7 @@ export function App({ spot, onMap }: { spot: Spot; onMap: () => void }) {
     notify(x)
     setTimeout(() => notify(''), 2400)
   }
-  function go(to: Screen, params = liveMode ? latest.conditions : c, p = start) {
+  function go(to: Screen, params = liveMode ? latest.conditions : c, p = start, nextMode = mode) {
     setForecast(latest)
     conditions(params)
     if (explore && game?.rig.scenic) coastalView(false)
@@ -194,8 +195,14 @@ export function App({ spot, onMap }: { spot: Spot; onMap: () => void }) {
       url.searchParams.delete('tutorial')
       history.replaceState(null, '', url)
     }
-    if (ref.current) ref.current.rig.view = to === 'demo' ? 'Follow' : view
-    ref.current?.set(to, params, p)
+    const g = ref.current
+    if (g) {
+      g.rig.view = to === 'demo' ? 'Follow' : view
+      g.set(to, params, p)
+      if (to === 'play') gameplay?.start(g.sim, nextMode, play && mode === nextMode)
+      else if (to === 'demo') gameplay?.start(g.sim, 'Lesson')
+      else gameplay?.leave()
+    }
     screenTo(to)
     open(0)
     show(true)
@@ -228,7 +235,7 @@ export function App({ spot, onMap }: { spot: Spot; onMap: () => void }) {
     conditions(params)
     const p = m === 'Daily' ? spot.start : start
     setStart(p)
-    go(play ? 'play' : screen, params, p)
+    go(play ? 'play' : screen, params, p, m)
   }
   function camera(v: string) {
     if (game) game.rig.view = v
@@ -242,7 +249,9 @@ export function App({ spot, onMap }: { spot: Spot; onMap: () => void }) {
     ref.current = g
     g.ready
       .then(() => {
-        if (ref.current === g) setLoading('ready')
+        if (ref.current !== g) return
+        if (g.demo) gameplay?.start(g.sim, 'Lesson')
+        setLoading('ready')
       })
       .catch((error) => {
         console.error(error)
@@ -255,6 +264,8 @@ export function App({ spot, onMap }: { spot: Spot; onMap: () => void }) {
     const full = () => setFull(!!document.fullscreenElement)
     document.addEventListener('fullscreenchange', full)
     return () => {
+      ref.current = null
+      gameplay?.leave()
       unfollow()
       g.dispose()
       document.removeEventListener('fullscreenchange', full)
@@ -1034,6 +1045,12 @@ export function App({ spot, onMap }: { spot: Spot; onMap: () => void }) {
                   · CC0.
                 </p>
                 <DataCredit />
+                <p>
+                  GeoSwell measures lesson progress, ride outcomes and play time. We keep session
+                  summaries for 30 days. Your first surf date stays in this browser so we can count
+                  returning sessions. Enable Do Not Track or Global Privacy Control to skip gameplay
+                  analytics.
+                </p>
                 <a href="/NOTICES.txt">Third-party licenses</a>
               </>
             )}

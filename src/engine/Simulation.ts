@@ -157,6 +157,7 @@ export class Simulation {
   lastTurn = 0
   edgeTime = 0
   glide = 0
+  endTime?: number
   endPosition?: Start
   fall = ''
   // How a clean ride came to its end.
@@ -235,6 +236,7 @@ export class Simulation {
   finish(reason: string) {
     this.phase = reason ? 'wipeout' : 'complete'
     this.fall = reason
+    this.endTime = this.time
     this.endPosition = { x: this.x, z: this.z }
     if (reason) this.crash = new Wipeout(this)
   }

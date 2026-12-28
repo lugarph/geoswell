@@ -17,17 +17,21 @@
     "test:regions": "node scripts/regions.mjs",
     "test:australia": "node scripts/australia.mjs",
     "test:coasts": "node scripts/coasts.mjs",
-    "test:flyover": "node scripts/flyover.mjs"
+    "test:flyover": "node scripts/flyover.mjs",
+    "analytics": "node scripts/analytics.mjs",
+    "test:gameplay": "node scripts/check-gameplay.mjs"
   },
   "type": "module",
   "dependencies": {
     "@fontsource-variable/inter": "^5.3.2",
     "@fontsource-variable/manrope": "^5.3.2",
     "@vercel/analytics": "^2.0.1",
+    "@vercel/blob": "^3.0.1",
     "lucide-react": "^1.94.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "three": "^0.187.0"
+    "three": "^0.187.0",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@playwright/test": "^1.66.0",
